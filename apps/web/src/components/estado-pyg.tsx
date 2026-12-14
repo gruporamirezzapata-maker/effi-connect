@@ -7,7 +7,7 @@ import { PygWallet, type LineaPyg } from "./pyg-wallet";
 // guías montadas en el periodo (siempre por la fecha de origen de la guía), más publicidad,
 // proyección de pendientes y gastos del mes. Las casillas recalculan la utilidad en pantalla.
 
-const INGRESOS = ["Recaudo de venta", "Entrada por garantía", "Entrada por indemnización", "Débito revertido", "Ganancia de órdenes no cargadas"];
+const INGRESOS = ["Recaudo de venta", "Venta pagada (anticipada)", "Entrada por garantía", "Entrada por indemnización", "Débito revertido", "Ganancia de órdenes no cargadas"];
 
 export async function EstadoPyG({ f }: { f: Filtros }) {
   const cuenta = f.cuentas?.[0] ?? "TIENDA_CO";

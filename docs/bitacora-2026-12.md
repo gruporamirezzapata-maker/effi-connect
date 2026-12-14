@@ -1,0 +1,22 @@
+# Bitácora diciembre 2026 (inmutable: se agregan entradas, no se editan)
+
+## 14 dic — Etapa 1: estados reales de las guías y venta de los pedidos pagados
+
+**Estado: preparado, sin aplicar.** Espera revisión y aprobación de Cristian.
+
+**Hallazgo 1 — estados congelados.** Desde ~1 nov todas las guías nuevas seguían en `est_guia_efficommerce = 1` (Generada) en Supabase. `effi-sync` lee `guia_transporte` por fecha de creación (una sola vez por guía) y `effi_ingest` solo copiaba la fecha del historial, no el estado. El panel marcaba entregada solo la guía con recaudo: los pagados nunca salían entregados, las devoluciones salían en 0 y la proyección de devoluciones trataba todo lo demás como pendiente. Con el historial guardado, noviembre queda en 1.849 entregadas (Effi: 1.847) y 276 devoluciones (Effi: 299); el historial pierde ~2 % de los cambios, por eso se agrega una relectura diaria de las guías.
+
+**Hallazgo 2 — pagados sin venta.** `kpi_utilidad` partía del recaudo del wallet; un pagado solo restaba flete y costo. El valor declarado de la guía no sirve como venta: depende de la transportadora (Coordinadora 100.000, Envía 10.000, Inter = valor a recaudar). Si una guía pagada no tiene remisión cargada, su venta queda en 0 y se cuenta aparte (`pagados.sin_remision`). Noviembre en Effi: 366 remisiones de contado por 43,9 M.
+
+**Decisión (Mano, 14 dic):** la venta de un pedido pagado se reconoce al confirmar el pago. Se toma la fecha de la remisión de contado (la remisión de un pagado se hace con el pago ya verificado).
+
+**Cambios:**
+- `20261214120000_estado_guias_desde_historial.sql`: `effi_guias_aplicar_historial`, `effi_ingest` aplica el estado del historial (un estado final que Effi manda en la guía, más reciente que el historial, manda), cron `effi-releer-guias` (45 días, diario 4:10 a. m. Bogotá), reparación de una vez y refresco de resúmenes.
+- `20261214130000_venta_pagada.sql`: tabla `effi_remisiones` (sin datos de la clienta), recurso `remisiones` en `effi_ingest`, `kpi_utilidad` con "Venta pagada (anticipada)" y "Devolución de venta pagada", `kpi_despacho` con la venta de la remisión y el bloque `pagados`; carga desde el 24 ago y cron `effi-releer-remisiones`. Firmas sin cambio.
+- `supabase/functions/effi-sync`: recurso `remisiones` (`remision_v`).
+- Web: "Venta pagada (anticipada)" cuenta como ingreso en el estado de PyG; la tarjeta de venta despachada dice cuántas fueron pagadas.
+- Tests: el historial actualiza el estado; una guía releída no vuelve atrás; la remisión pagada suma venta y no guarda datos personales; sin módulo "resumen" no se ve. Se agregó al arnés de PGlite el esquema `supabase_migrations` (las migraciones de nov se registran solas y la suite no corría).
+
+**Orden de despliegue:** 1) migración de estados; 2) Edge Function `effi-sync`; 3) migración de venta pagada; 4) deploy de la web.
+
+**Verificación en producción (pendiente):** estados de noviembre contra el bloque de logística de Effi (±2 %); venta pagada de noviembre contra `remision_v` agrupada por forma de pago (366 / 43,9 M); 10 pagados revisados uno a uno.

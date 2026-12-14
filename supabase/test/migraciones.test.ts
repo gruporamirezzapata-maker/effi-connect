@@ -61,6 +61,10 @@ begin
     description = coalesce(new_description, description), updated_at = now() where id = secret_id;
 end $$;
 
+-- Algunas migraciones se registran solas en el historial de Supabase (se aplicaron fuera de la CLI).
+create schema supabase_migrations;
+create table supabase_migrations.schema_migrations (version text primary key, statements text[], name text);
+
 create schema extensions;
 create function extensions.gen_random_bytes(n integer) returns bytea language plpgsql as $$
 declare s text := '';
@@ -346,6 +350,33 @@ describe('migraciones de Supabase', () => {
       expect(await filasPublicidad(conResumen)).toEqual({ a: 0, b: 1 });
     });
 
+    it('un pedido pagado cuenta como venta por el total de su remisión, y sin "resumen" no se ve', async () => {
+      // Guía pagada (sin recaudo) con valor declarado fijo, y su remisión de contado por 120.000 con una devolución de 20.000.
+      await db.exec(`
+        insert into public.effi_guias (cuenta, empresa, sucursal, id, guia, fecha_trans, est_guia_efficommerce, valor_declarado, recaudo, valor_recaudo, t_trans_ref, sucursal_ref, id_ref)
+          values ('T_MOD', 3, 1, 2, 'G2', now(), 4, 100000, false, 0, 4, 1, 50);
+        select public.effi_upsert_remisiones('T_MOD', 3, jsonb_build_array(jsonb_build_object(
+          'id', '50', 'sucursal', '1', 'fecha_trans', to_char(now() at time zone 'UTC', 'YYYY-MM-DD HH24:MI:SS'), 'total', '120000.0000', 'devolucion', '20000.0000',
+          'vigente', '1', 'nombre_cliente', 'No se guarda', 'telefono_cliente', '300',
+          'lista_formas_pago', jsonb_build_array(jsonb_build_object('t_forma_pago', '1', 'tipo_forma_pago', 'Contado', 'valor', '120000.00')),
+          'lista_medios_pago', jsonb_build_array(jsonb_build_object('t_medio_pago', '6', 'nombre_banco', 'Pasarela', 'numero_cuenta', '123', 'valor', '120000.00')))));
+      `);
+      const cols = await db.query<{ c: string }>(`select string_agg(column_name, ',') c from information_schema.columns where table_name = 'effi_remisiones'`);
+      expect(cols.rows[0]!.c).not.toMatch(/cliente|telefono|direccion|email/);
+      expect(JSON.stringify((await db.query(`select medios_pago from public.effi_remisiones where id = 50`)).rows[0])).not.toMatch(/123/);
+      const leer = (u: string) => como(u, async () => (await db.query<{ pyg: { concepto: string; monto: string }[]; pag: { n: number; venta: string } | null }>(
+        `select public.kpi_utilidad('T_MOD', '${hoy}', '${hoy}') -> 'pyg' as pyg, public.kpi_despacho('T_MOD', '${hoy}', '${hoy}') -> 'pagados' as pag`)).rows[0]!);
+      const r = await leer(conResumen);
+      const linea = (c: string) => Number(r.pyg.find((l) => l.concepto === c)?.monto);
+      expect(linea('Venta pagada (anticipada)')).toBe(120000);
+      expect(linea('Devolución de venta pagada')).toBe(-20000);
+      expect(r.pag).toMatchObject({ n: 1, entregados: 1, sin_remision: 0 });
+      expect(Number(r.pag!.venta)).toBe(120000);
+      const sin = await leer(soloNovedades);
+      expect(sin.pyg).toEqual([]);
+      await db.exec(`delete from public.effi_guias where cuenta = 'T_MOD' and id = 2; delete from public.effi_remisiones where cuenta = 'T_MOD';`);
+    });
+
     it('dueño y socio siguen viendo todo', async () => {
       for (const u of [dueno, socio]) {
         expect(await despachados(u)).toBe(1);
@@ -446,6 +477,41 @@ describe('migraciones de Supabase', () => {
       expect(await ingest('hist', [h])).toBe(0);
       const r = await db.query<{ u: string }>(`select to_char(ultimo_cambio_estado at time zone 'UTC', 'YYYY-MM-DD HH24:MI') u from public.effi_guias where cuenta = 'TIENDA_ING'`);
       expect(r.rows[0]!.u).toBe('2026-10-22 08:30');
+    });
+
+    it('el historial actualiza el estado de la guía (inicial y adicional) y una guía releída no vuelve atrás', async () => {
+      const g = { id: 2, empresa: 555, sucursal: 1, guia: '9002', recaudo: 0, valor_recaudo: '0', est_guia_efficommerce: 1, estado_efficommerce: 'Generada', fecha_trans: '2026-11-03 15:00:00' };
+      await ingest('guias', [g]);
+      const h = (fecha: string, est: number, estado: string, inicial = 1) =>
+        ({ id: 2, sucursal: 1, fecha_hist_est: fecha, guia_inicial_adicional: inicial, est_guia_new: est * 10, estado_new: estado, est_guia_new_efficommerce: est, estado_new_efficommerce: estado, guia: '9002' });
+      // Llegan desordenados: manda el más reciente.
+      await ingest('hist', [h('2026-11-06 09:00:00', 4, 'Entregada a destino'), h('2026-11-04 10:00:00', 2, 'En transito')]);
+      await ingest('hist', [h('2026-11-07 11:00:00', 2, 'En transito', 0)]);
+      const leer = async () => (await db.query<{ est: number; adic: number; final: string; estado_u: string }>(
+        `select g.est_guia_efficommerce est, g.est_guia_adicional_efficommerce adic,
+                to_char(g.fecha_estado_final at time zone 'UTC', 'YYYY-MM-DD HH24:MI') final, v.estado_u
+           from public.effi_guias g join public.v_guias v using (cuenta, empresa, sucursal, id)
+          where g.cuenta = 'TIENDA_ING' and g.id = 2`)).rows[0];
+      expect(await leer()).toEqual({ est: 4, adic: 2, final: '2026-11-06 09:00', estado_u: 'ENTREGADO' });
+      await ingest('guias', [g]); // el sync vuelve a traer la guía con el estado viejo
+      expect((await leer())!.est).toBe(4);
+      // Effi ya la tiene devuelta (el historial no trajo ese cambio): el estado final de la guía manda.
+      await ingest('guias', [{ ...g, est_guia_efficommerce: 5, estado_efficommerce: 'Devolución a origen', fecha_estado_final: '2026-11-09 12:00:00' }]);
+      expect(await leer()).toEqual({ est: 5, adic: 2, final: '2026-11-09 12:00', estado_u: 'DEVOLUCION' });
+    });
+
+    it('relee cada día las guías de los últimos 45 días', async () => {
+      const r = await db.query<{ command: string }>(`select command from cron.job where jobname = 'effi-releer-guias'`);
+      expect(r.rows[0]!.command).toMatch(/effi_sync_encolar\('guias'/);
+    });
+
+    it('guarda remisiones con su forma de pago (contado = pagada) y sin campos vacíos', async () => {
+      const rm = { id: '7', sucursal: '1', fecha_trans: '2026-11-03 14:00:00', total: '99900.0000', vigente: '1', fecha_anular: '', id_guia_transporte: '2',
+        lista_formas_pago: [{ t_forma_pago: '2', tipo_forma_pago: 'Contado a 1 día', valor: '99900.00' }] };
+      expect(await ingest('remisiones', [rm])).toBe(1);
+      expect(await ingest('remisiones', [{ ...rm, lista_formas_pago: [{ t_forma_pago: '1', tipo_forma_pago: 'Contado', valor: '99900.00' }] }])).toBe(1);
+      const r = await db.query<{ pagada: boolean; empresa: string; vigente: boolean }>(`select pagada, empresa::text, vigente from public.effi_remisiones where cuenta = 'TIENDA_ING'`);
+      expect(r.rows).toEqual([{ pagada: true, empresa: '555', vigente: true }]);
     });
 
     it('guarda wallet y novedades, y rechaza recursos o cuentas desconocidas', async () => {
