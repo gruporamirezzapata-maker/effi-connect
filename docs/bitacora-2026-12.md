@@ -20,3 +20,14 @@
 **Orden de despliegue:** 1) migración de estados; 2) Edge Function `effi-sync`; 3) migración de venta pagada; 4) deploy de la web.
 
 **Verificación en producción (pendiente):** estados de noviembre contra el bloque de logística de Effi (±2 %); venta pagada de noviembre contra `remision_v` agrupada por forma de pago (366 / 43,9 M); 10 pagados revisados uno a uno.
+
+## 14 dic — Etapa 1 aplicada y verificada
+
+**Estado: aplicada en producción** con aprobación de Cristian, en el orden previsto: migración de estados → `effi-sync` v4 → migración de venta pagada → merge del PR #1 (deploy de Vercel completado).
+
+**Verificación (noviembre, hora de Bogotá):**
+- Venta pagada: `effi_remisiones` da 366 remisiones de contado vigentes por 43.871.342,75, igual a `remision_v` agrupada por forma de pago en Effi. Contraentrega: 1.788 por 213.643.071,90 (Effi: 1.787 por el mismo valor). `kpi_utilidad` muestra "Venta pagada (anticipada)" 43.871.342,75 y "Devolución de venta pagada" −469.700. `pagados.sin_remision` = 0.
+- Estados de guía: 1.849 entregadas (Effi 1.847), 298 devoluciones (Effi 299), 20 en tránsito (Effi 19), 10 en oficina (Effi 10). La relectura de 45 días sigue corriendo.
+- Remisiones revisadas a mano contra Effi: total, forma de pago y guía coinciden.
+
+**Hallazgo nuevo — costo de mercancía incompleto.** El costo solo sale del wallet ("Compra de mercancía dropshipping a proveedor"), que cubre lo despachado por un proveedor dropshipping, no el inventario propio. Noviembre: 333 de 349 pagados entregados y 224 de 1.500 contraentregas entregadas sin costo. Con la venta pagada ya sumando, la utilidad de noviembre queda inflada por el costo de esos pedidos. La remisión trae `p_costo_promedio_empresa`; en una remisión dropshipping coincide con el wallet. Corrección propuesta en `20261214140000_costo_desde_remision.sql` (sin aplicar, espera aprobación).
