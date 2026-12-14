@@ -1,4 +1,4 @@
-// effi-sync: trae guías, historial de estados, novedades, wallet y remisiones de venta de Effi a Supabase.
+// effi-sync: trae guías, historial de estados, novedades, wallet, remisiones y órdenes de venta de Effi a Supabase.
 //
 // POST /functions/v1/effi-sync              (cabecera x-sync-token) → corrida en segundo plano, responde 202
 // POST /functions/v1/effi-sync?esperar=1    → misma corrida, espera y devuelve el resumen (pruebas)
@@ -121,8 +121,9 @@ const RECURSOS: Record<string, Recurso> = {
   novedades_2: { path: 'novedad_guia_transporte', desde: 'desde', hasta: 'hasta', paginable: false, extra: { t_novedad: '2' }, tramoJobMs: 7 * DAY_MS },
   // Remisiones de venta por fecha de creación: total, forma y medio de pago (venta de los pedidos pagados).
   remisiones: { path: 'remision_v', desde: 'desde', hasta: 'hasta', paginable: true, tramoJobMs: 2 * DAY_MS },
+  ordenes: { path: 'orden_v', desde: 'desde', hasta: 'hasta', paginable: true, tramoJobMs: 2 * DAY_MS },
 };
-const INCREMENTALES = ['hist', 'wallet', 'guias', 'novedades_1', 'novedades_2', 'remisiones'];
+const INCREMENTALES = ['hist', 'wallet', 'guias', 'novedades_1', 'novedades_2', 'remisiones', 'ordenes'];
 
 // Trae y guarda todo lo del rango [a, b] (ms UTC). Devuelve filas guardadas.
 async function syncRange(api: Effi, acc: Account, nombre: string, a: number, b: number, avisos: string[]): Promise<number> {

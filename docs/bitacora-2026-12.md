@@ -40,3 +40,20 @@
 - Remisiones recargadas: 7.703 vigentes, todas con costo (7.525 mayores que 0). Una remisión dropshipping de Zenit: 33.600, igual al cobro del proveedor en el wallet.
 - Costo de mercancía vendida en `kpi_utilidad`: de 56,2 M a 79,1 M (1.862 pedidos con costo). Utilidad neta del mes: de 63,7 M a 41,1 M (aún sin gastos fijos ni fee de Solera, que van en la etapa 5).
 - `kpi_despacho`: 0 entregadas con costo estimado (antes 557).
+
+## 14 dic — Etapa 2: órdenes de venta en Supabase
+
+**Estado: preparado, sin aplicar.** Espera aprobación de Cristian.
+
+**Por qué:** el estado del pedido antes de la guía (Generada, CONFIRMADO EFFICHAT, MODIFICO, Entregada: catálogo `est_orden_v`) solo existe en la orden de venta, y no estaba en Supabase. Lo necesitan la torre operativa (días en Generada), el cuadre tienda vs Effi (detalle de artículos) y los resultados por marca y canal.
+
+**Cambios:**
+- `20261214150000_ordenes_venta.sql`: tabla `effi_ordenes` sin datos de la clienta (ni nombre, documento, teléfono, correo, dirección ni observación); guarda ciudad, centro de costos, tienda, pedido de Shopify, totales, costo, estado, forma de pago, detalle de artículos, remisión y factura ligadas, y etiquetas sacadas de la observación (releasit, cod, addi, bold, sistecredito, dropshipping). `estado_desde` marca cuándo se vio el estado actual: Effi no guarda la hora del cambio de estado. Recurso `ordenes` en `effi_ingest`, carga desde el 24 ago, relectura de 7 días cada 15 min y de 45 días cada día.
+- `effi-sync`: recurso `ordenes` (`orden_v`).
+- Tests: orden sin datos personales, etiquetas, detalle, `estado_desde` solo cambia con el estado.
+
+**Supuesto:** `estado_desde` tiene precisión de ~15 min y queda vacío en las órdenes de la carga inicial que ya no estaban en Generada.
+
+**Orden de despliegue:** 1) Edge Function `effi-sync`; 2) migración.
+
+**Verificación en producción (pendiente):** órdenes por estado y por mes contra `orden_v` en Effi; 5 órdenes revisadas una a una (estado, total, remisión, artículos).
