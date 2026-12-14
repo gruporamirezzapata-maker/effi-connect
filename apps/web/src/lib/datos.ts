@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 export type Despacho = {
   despachado: { n: number; venta: number; costo: number; costo_estimadas: number; flete: number };
   entregado: { n: number; venta: number; costo: number; costo_estimadas: number; flete: number };
+  pagados?: { n: number; venta: number; entregados: number; devueltos: number }; // pagos anticipados (sin recaudo)
   devoluciones: { n: number; flete_dev: number };
   plataformas: { effi: number; effi_entregadas: number };
   fulfillment_wallet: number;

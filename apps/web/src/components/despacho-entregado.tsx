@@ -42,7 +42,8 @@ export async function DespachoEntregado({ f }: { f: Filtros }) {
     <section className="space-y-3">
       <Fila titulo="Despachado" detalle="Todo lo montado en el periodo, sin importar su estado (sin anuladas ni canceladas)">
         <Tarjeta titulo="Ventas" valor={entero(D.n)} />
-        <Tarjeta titulo="Venta total (despachado)" badge={pctDe(D.venta, D.venta)} valor={$(D.venta)} ayuda={`${entero(D.n)} guías despachadas`} pie={prom(D.venta, D.n)} />
+        <Tarjeta titulo="Venta total (despachado)" badge={pctDe(D.venta, D.venta)} valor={$(D.venta)}
+          ayuda={`${entero(D.n)} guías despachadas${d.pagados?.n ? ` · ${entero(d.pagados.n)} pagadas por adelantado (${$(d.pagados.venta)}, valor de su remisión)` : ""}`} pie={prom(D.venta, D.n)} />
         <Tarjeta titulo="Costo mercancía (despachado)" badge={pctDe(D.costo, D.venta)} valor={$(D.costo)}
           ayuda={D.costo_estimadas ? `Incluye ${entero(D.costo_estimadas)} guías aún sin cobro de mercancía (costo estimado por producto). Devoluciones en 0.` : "Devoluciones en 0."}
           pie={prom(D.costo, D.n)} />
