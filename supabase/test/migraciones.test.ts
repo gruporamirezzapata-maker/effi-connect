@@ -519,6 +519,33 @@ describe('migraciones de Supabase', () => {
       expect(r.rows).toEqual([{ pagada: true, empresa: '555', vigente: true }]);
     });
 
+    it('guarda órdenes sin datos de la clienta, con etiquetas, detalle y la hora en que cambia el estado', async () => {
+      const o = { id: '900', sucursal: '1', fecha_trans: '2026-11-03 14:00:00', est_orden_v: '1', estado: 'Generada', total: '120000.0000',
+        ecommerce: '4', nombre_ecommerce: 'TIENDA', name_venta_ecommerce: '#1', nombre_cliente: 'No se guarda', telefono_cliente: '300',
+        email_cliente: 'x@y.co', direccion_cliente: 'Calle 1', observacion: 'Tags: releasit_cod_form<br />Cash on Delivery (COD)', vigente: '1',
+        nombre_ciudad: 'Ciudad', id_remision_v: '',
+        lista_formas_pago: [{ t_forma_pago: '2', tipo_forma_pago: 'Contado a 1 día', valor: '120000.00' }],
+        lista_detalles: [{ articulo: '13', descripcion: 'Prenda (Negro / L)', cantidad: '2.000', p_venta: '60000.0000', descuento: '0.0000', p_costo_promedio_empresa: '11000.0000', gift: '0' }] };
+      expect(await ingest('ordenes', [o])).toBe(1);
+      const leer = async () => (await db.query<{ est: number; desde: string | null; etiquetas: string[]; pagada: boolean; det: { articulo: number; costo: number }[]; rem: string | null }>(
+        `select est_orden_v est, to_char(estado_desde, 'YYYY-MM-DD HH24:MI') desde, etiquetas, pagada, detalles det, id_remision_v::text rem
+           from public.effi_ordenes where cuenta = 'TIENDA_ING' and id = 900`)).rows[0]!;
+      expect(await leer()).toMatchObject({ est: 1, desde: '2026-11-03 14:00', etiquetas: ['releasit', 'cod'], pagada: false, rem: null });
+      expect((await leer()).det).toEqual([{ articulo: 13, descripcion: 'Prenda (Negro / L)', cantidad: 2, p_venta: 60000, descuento: 0, costo: 11000, gift: false }]);
+      const cols = await db.query<{ c: string }>(`select string_agg(column_name, ',') c from information_schema.columns where table_name = 'effi_ordenes'`);
+      expect(cols.rows[0]!.c).not.toMatch(/cliente|telefono|direccion|email|observacion/);
+      // Misma lectura: el estado no cambia y estado_desde tampoco.
+      await ingest('ordenes', [o]);
+      expect((await leer()).desde).toBe('2026-11-03 14:00');
+      // Confirmada y remisionada: estado_desde pasa a la hora de la lectura.
+      await ingest('ordenes', [{ ...o, est_orden_v: '2', estado: 'CONFIRMADO EFFICHAT', sucursal_remision_v: '1', id_remision_v: '50' }]);
+      const r = await leer();
+      expect(r).toMatchObject({ est: 2, rem: '50' });
+      expect(r.desde).not.toBe('2026-11-03 14:00');
+      const crons = await db.query<{ jobname: string }>(`select jobname from cron.job where jobname like 'effi-releer-ordenes%' order by 1`);
+      expect(crons.rows.map((x) => x.jobname)).toEqual(['effi-releer-ordenes-45d', 'effi-releer-ordenes-7d']);
+    });
+
     it('guarda wallet y novedades, y rechaza recursos o cuentas desconocidas', async () => {
       expect(await ingest('wallet', [{ id: 77, t_movimiento: 1, tipo_movimiento: 'Recaudo de venta', valor: '89900.00', guia_inicial: '9001', fecha_trans: '2026-10-23 10:00:00' }])).toBe(1);
       expect(await ingest('novedades_2', [{ id: 5, empresa: 555, guia: '9001', estado_novedad: 'Abierta' }])).toBe(1);
