@@ -57,3 +57,17 @@
 **Orden de despliegue:** 1) Edge Function `effi-sync`; 2) migración.
 
 **Verificación en producción (pendiente):** órdenes por estado y por mes contra `orden_v` en Effi; 5 órdenes revisadas una a una (estado, total, remisión, artículos).
+
+## 14 dic — Etapa 2 aplicada y verificada
+
+**Estado: aplicada en producción** con aprobación de Cristian: `effi-sync` v5 → `20261214150000_ordenes_venta.sql` → merge del PR #4.
+
+**Verificación:**
+- Carga desde el 24 ago: 8.609 órdenes en una corrida de ~2 min.
+- Noviembre: 2.386 órdenes, igual que `orden_v` en Effi; MODIFICO 296, igual que Effi. Diciembre vigentes: 99, igual que Effi.
+- Orden anulada sin remisión revisada en Effi: estado, total y fecha de anulación coinciden.
+
+**Hallazgos para la etapa 3:**
+- En Effi una orden queda **anulada (vigente = 0) al remisionarla**: "vigente" no sirve para saber si se canceló. Cancelada = anulada sin remisión. Las vigentes son las que todavía no se han remisionado.
+- El motivo de la anulación está en `observacion_anular` (por ejemplo "Número errado") y lo que pidió la clienta en un MODIFICO está al final de la observación ("CAMBIO CLIENTE: …"). Ninguno de los dos se guarda hoy; hay que decidir cómo traerlos sin datos personales.
+- El estado 4 (Entregada) no aparece en ninguna orden desde agosto.
