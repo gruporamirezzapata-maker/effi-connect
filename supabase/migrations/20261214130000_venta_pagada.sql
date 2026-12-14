@@ -155,7 +155,9 @@ returns jsonb language sql stable security definer set search_path = '' set time
   g as (
     select 'Effi' as plataforma, v.guia, v.estado_u, v.contenido,
       (v.recaudo is false) as pagada,
-      case when v.recaudo is false then coalesce(rm.total, v.valor_declarado, 0)
+      -- Pagada sin remisión cargada: 0 (el valor declarado no es el del pedido); se cuenta en pagados.sin_remision.
+      (v.recaudo is false and rm.id is null) as sin_remision,
+      case when v.recaudo is false then coalesce(rm.total, 0)
            else coalesce(nullif(v.valor_recaudo, 0), v.valor_declarado, 0) end as venta,
       coalesce(v.valor_flete, 0) as flete,
       coalesce(v.nombre_transportadora_efficommerce, v.nombre_transportadora, 'Sin transportadora') as transportadora,
@@ -178,7 +180,7 @@ returns jsonb language sql stable security definer set search_path = '' set time
   por_contenido as (select contenido, avg(costo) as costo from historia group by 1),
   proporcion as (select sum(costo) / nullif(sum(valor_recaudo), 0) as r from historia),
   gc as (
-    select g.plataforma, g.guia, g.estado_u, g.pagada, g.venta, g.flete, g.transportadora, g.flete_dev, g.fulfillment, g.x4,
+    select g.plataforma, g.guia, g.estado_u, g.pagada, g.sin_remision, g.venta, g.flete, g.transportadora, g.flete_dev, g.fulfillment, g.x4,
       (coalesce(g.costo, 0) = 0 and g.estado_u not in ('DEVOLUCION', 'CANCELADA')) as estimado,
       case when g.estado_u in ('DEVOLUCION', 'CANCELADA') then 0
            else coalesce(nullif(g.costo, 0), pc.costo, g.venta * p.r, 0) end as costo_final
@@ -203,7 +205,8 @@ returns jsonb language sql stable security definer set search_path = '' set time
       'n', count(*) filter (where pagada),
       'venta', coalesce(sum(venta) filter (where pagada), 0),
       'entregados', count(*) filter (where pagada and estado_u = 'ENTREGADO'),
-      'devueltos', count(*) filter (where pagada and estado_u = 'DEVOLUCION')),
+      'devueltos', count(*) filter (where pagada and estado_u = 'DEVOLUCION'),
+      'sin_remision', count(*) filter (where sin_remision)),
     'devoluciones', jsonb_build_object(
       'n', count(*) filter (where estado_u = 'DEVOLUCION'),
       'flete_dev', coalesce(sum(flete_dev), 0)),

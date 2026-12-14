@@ -370,7 +370,7 @@ describe('migraciones de Supabase', () => {
       const linea = (c: string) => Number(r.pyg.find((l) => l.concepto === c)?.monto);
       expect(linea('Venta pagada (anticipada)')).toBe(120000);
       expect(linea('Devolución de venta pagada')).toBe(-20000);
-      expect(r.pag).toMatchObject({ n: 1, entregados: 1 });
+      expect(r.pag).toMatchObject({ n: 1, entregados: 1, sin_remision: 0 });
       expect(Number(r.pag!.venta)).toBe(120000);
       const sin = await leer(soloNovedades);
       expect(sin.pyg).toEqual([]);
