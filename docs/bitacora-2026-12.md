@@ -31,3 +31,12 @@
 - Remisiones revisadas a mano contra Effi: total, forma de pago y guía coinciden.
 
 **Hallazgo nuevo — costo de mercancía incompleto.** El costo solo sale del wallet ("Compra de mercancía dropshipping a proveedor"), que cubre lo despachado por un proveedor dropshipping, no el inventario propio. Noviembre: 333 de 349 pagados entregados y 224 de 1.500 contraentregas entregadas sin costo. Con la venta pagada ya sumando, la utilidad de noviembre queda inflada por el costo de esos pedidos. La remisión trae `p_costo_promedio_empresa`; en una remisión dropshipping coincide con el wallet. Corrección propuesta en `20261214140000_costo_desde_remision.sql` (sin aplicar, espera aprobación).
+
+## 14 dic — Costo desde la remisión aplicado y verificado
+
+**Estado: aplicada en producción** (`20261214140000_costo_desde_remision.sql`, PR #2) con aprobación de Cristian, después de que verificó contra Effi el costo de 5 artículos propios de Noara (`p_costo_promedio_empresa` por línea = costo real del producto).
+
+**Verificación (noviembre):**
+- Remisiones recargadas: 7.703 vigentes, todas con costo (7.525 mayores que 0). Una remisión dropshipping de Zenit: 33.600, igual al cobro del proveedor en el wallet.
+- Costo de mercancía vendida en `kpi_utilidad`: de 56,2 M a 79,1 M (1.862 pedidos con costo). Utilidad neta del mes: de 63,7 M a 41,1 M (aún sin gastos fijos ni fee de Solera, que van en la etapa 5).
+- `kpi_despacho`: 0 entregadas con costo estimado (antes 557).
