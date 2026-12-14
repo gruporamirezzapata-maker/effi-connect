@@ -352,12 +352,15 @@ describe('migraciones de Supabase', () => {
 
     it('un pedido pagado cuenta como venta por el total de su remisión, y sin "resumen" no se ve', async () => {
       // Guía pagada (sin recaudo) con valor declarado fijo, y su remisión de contado por 120.000 con una devolución de 20.000.
+      const cmv = async () => Number((await como(conResumen, async () => (await db.query<{ pyg: { concepto: string; monto: string }[] }>(
+        `select public.kpi_utilidad('T_MOD', '${hoy}', '${hoy}') -> 'pyg' as pyg`)).rows[0]!)).pyg.find((l) => l.concepto === 'Costo de mercancía vendida')?.monto ?? 0);
+      const cmvAntes = await cmv();
       await db.exec(`
         insert into public.effi_guias (cuenta, empresa, sucursal, id, guia, fecha_trans, est_guia_efficommerce, valor_declarado, recaudo, valor_recaudo, t_trans_ref, sucursal_ref, id_ref)
           values ('T_MOD', 3, 1, 2, 'G2', now(), 4, 100000, false, 0, 4, 1, 50);
         select public.effi_upsert_remisiones('T_MOD', 3, jsonb_build_array(jsonb_build_object(
           'id', '50', 'sucursal', '1', 'fecha_trans', to_char(now() at time zone 'UTC', 'YYYY-MM-DD HH24:MI:SS'), 'total', '120000.0000', 'devolucion', '20000.0000',
-          'vigente', '1', 'nombre_cliente', 'No se guarda', 'telefono_cliente', '300',
+          'p_costo_promedio_empresa', '36000.0000', 'vigente', '1', 'nombre_cliente', 'No se guarda', 'telefono_cliente', '300',
           'lista_formas_pago', jsonb_build_array(jsonb_build_object('t_forma_pago', '1', 'tipo_forma_pago', 'Contado', 'valor', '120000.00')),
           'lista_medios_pago', jsonb_build_array(jsonb_build_object('t_medio_pago', '6', 'nombre_banco', 'Pasarela', 'numero_cuenta', '123', 'valor', '120000.00')))));
       `);
@@ -372,6 +375,8 @@ describe('migraciones de Supabase', () => {
       expect(linea('Devolución de venta pagada')).toBe(-20000);
       expect(r.pag).toMatchObject({ n: 1, entregados: 1, sin_remision: 0 });
       expect(Number(r.pag!.venta)).toBe(120000);
+      // Sin costo en el wallet, el costo del pagado es el de la remisión neto de lo devuelto: 36.000 × 100/120 = 30.000.
+      expect(cmvAntes - (await cmv())).toBeCloseTo(30000, 2);
       const sin = await leer(soloNovedades);
       expect(sin.pyg).toEqual([]);
       await db.exec(`delete from public.effi_guias where cuenta = 'T_MOD' and id = 2; delete from public.effi_remisiones where cuenta = 'T_MOD';`);
