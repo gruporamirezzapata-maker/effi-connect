@@ -365,7 +365,7 @@ describe('migraciones de Supabase', () => {
           'lista_medios_pago', jsonb_build_array(jsonb_build_object('t_medio_pago', '6', 'nombre_banco', 'Pasarela', 'numero_cuenta', '123', 'valor', '120000.00')))));
       `);
       const cols = await db.query<{ c: string }>(`select string_agg(column_name, ',') c from information_schema.columns where table_name = 'effi_remisiones'`);
-      expect(cols.rows[0]!.c).not.toMatch(/cliente|telefono|direccion|email/);
+      expect(cols.rows[0]!.c).not.toMatch(/(^|,)(cliente|nombre_cliente|id_cliente|dni_cliente|telefono_cliente|direccion_cliente|email_cliente|observacion)(,|$)/);
       expect(JSON.stringify((await db.query(`select medios_pago from public.effi_remisiones where id = 50`)).rows[0])).not.toMatch(/123/);
       const leer = (u: string) => como(u, async () => (await db.query<{ pyg: { concepto: string; monto: string }[]; pag: { n: number; venta: string } | null }>(
         `select public.kpi_utilidad('T_MOD', '${hoy}', '${hoy}') -> 'pyg' as pyg, public.kpi_despacho('T_MOD', '${hoy}', '${hoy}') -> 'pagados' as pag`)).rows[0]!);
@@ -533,7 +533,7 @@ describe('migraciones de Supabase', () => {
       expect(await leer()).toMatchObject({ est: 1, desde: '2026-11-03 14:00', etiquetas: ['releasit', 'cod'], pagada: false, rem: null });
       expect((await leer()).det).toEqual([{ articulo: 13, descripcion: 'Prenda (Negro / L)', cantidad: 2, p_venta: 60000, descuento: 0, costo: 11000, gift: false }]);
       const cols = await db.query<{ c: string }>(`select string_agg(column_name, ',') c from information_schema.columns where table_name = 'effi_ordenes'`);
-      expect(cols.rows[0]!.c).not.toMatch(/cliente|telefono|direccion|email|observacion/);
+      expect(cols.rows[0]!.c).not.toMatch(/(^|,)(cliente|nombre_cliente|id_cliente|dni_cliente|telefono_cliente|direccion_cliente|email_cliente|observacion)(,|$)/);
       // Misma lectura: el estado no cambia y estado_desde tampoco.
       await ingest('ordenes', [o]);
       expect((await leer()).desde).toBe('2026-11-03 14:00');
@@ -544,6 +544,68 @@ describe('migraciones de Supabase', () => {
       expect(r.desde).not.toBe('2026-11-03 14:00');
       const crons = await db.query<{ jobname: string }>(`select jobname from cron.job where jobname like 'effi-releer-ordenes%' order by 1`);
       expect(crons.rows.map((x) => x.jobname)).toEqual(['effi-releer-ordenes-45d', 'effi-releer-ordenes-7d']);
+    });
+
+    it('agrupa motivos de anulación y tapa datos personales', async () => {
+      const g = async (t: string | null) => (await db.query<{ g: string }>('select public.effi_motivo_grupo($1) g', [t])).rows[0]!.g;
+      expect(await g('x')).toBe('Sin motivo válido');
+      expect(await g('.')).toBe('Sin motivo válido');
+      expect(await g(null)).toBe('Sin motivo válido');
+      expect(await g('NO CONTESTA NINGÚN MEDIO')).toBe('Sin contacto');
+      expect(await g('Repetido')).toBe('Repetido');
+      expect(await g('NTC')).toBe('Sin cobertura');
+      expect(await g('se anula por falta de producto en 953')).toBe('Falta de producto');
+      expect(await g('Anulación automática por pedido cancelado en Shopify')).toBe('Cancelado en la tienda');
+      expect(await g('cliente cancela, dice no haber hecho pedido')).toBe('No reconoce el pedido');
+      expect(await g('no interesado')).toBe('Cliente cancela');
+      expect(await g('Pedido pagado por anticipado. Se reemplaza por remisión con forma de pago Contado.')).toBe('Se rehace');
+      const t = (await db.query<{ t: string }>(`select public.effi_texto_seguro('Clienta (315 808 2803) dice<br />que no: a@b.co') t`)).rows[0]!.t;
+      expect(t).toBe('Clienta ([número]) dice que no: [correo]');
+    });
+
+    it('torre: reemplazo de remisión, cancelaciones sin motivo y alerta de pagado que se cierra', async () => {
+      const dueno = '00000000-0000-0000-0000-000000000001';
+      await db.exec(`delete from public.effi_ordenes where cuenta = 'TIENDA_ING'`);
+      const ahora = Date.now();
+      const f = (ms: number) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
+      const cp = (t: string) => [{ t_forma_pago: t, tipo_forma_pago: t === '1' ? 'Contado' : 'Contado a 1 día', valor: '100000.00' }];
+      await ingest('remisiones', [
+        // Anulada y su duplicado de contado creado 6 s antes de anularla (misma clienta, sin pedido de Shopify).
+        { id: '301', sucursal: '1', cliente: '77', total: '100000', vigente: '0', fecha_trans: f(ahora - 3600_000), fecha_anular: f(ahora - 600_000),
+          observacion_anular: 'Pedido pagado por anticipado. Se reemplaza', lista_formas_pago: cp('2'), name_venta_ecommerce: '#1' },
+        { id: '302', sucursal: '1', cliente: '77', total: '100000', vigente: '1', fecha_trans: f(ahora - 606_000), id_guia_transporte: '40', lista_formas_pago: cp('1') },
+        // Pagada cuya guía se devolvió, de otra clienta.
+        { id: '303', sucursal: '1', cliente: '88', total: '100000', vigente: '1', fecha_trans: f(ahora - 5 * 86400_000), id_guia_transporte: '41',
+          lista_formas_pago: cp('1'), convenio_dropshipping: 'abc' },
+      ]);
+      await db.exec(`insert into public.effi_guias (cuenta, empresa, sucursal, id, guia, fecha_trans, est_guia_efficommerce, recaudo, valor_recaudo, t_trans_ref, sucursal_ref, id_ref)
+        values ('TIENDA_ING', 555, 1, 41, 'GP41', now() - interval '5 days', 5, false, 0, 4, 1, 303)`);
+      await ingest('ordenes', [
+        { id: '801', sucursal: '1', cliente: '90', fecha_trans: f(ahora - 86400_000), est_orden_v: '1', estado: 'Generada', total: '50000', vigente: '0',
+          fecha_anular: f(ahora - 3600_000), observacion_anular: 'x', lista_formas_pago: cp('2') },
+        { id: '802', sucursal: '1', cliente: '91', fecha_trans: f(ahora - 86400_000), est_orden_v: '1', estado: 'Generada', total: '50000', vigente: '0',
+          fecha_anular: f(ahora - 3600_000), observacion_anular: 'No contesta ningún medio', lista_formas_pago: cp('2') },
+        { id: '803', sucursal: '1', cliente: '92', fecha_trans: f(ahora - 50 * 3600_000), est_orden_v: '1', estado: 'Generada', total: '70000', vigente: '1', lista_formas_pago: cp('2') },
+      ]);
+      const rr = await db.query<{ nueva: string }>(`select id_nueva::text nueva from public.v_remision_reemplazo where cuenta = 'TIENDA_ING' and id = 301`);
+      expect(rr.rows).toEqual([{ nueva: '302' }]);
+      expect((await db.query<{ d: boolean }>(`select dropshipping d from public.effi_remisiones where cuenta = 'TIENDA_ING' and id = 303`)).rows[0]!.d).toBe(true);
+      type Torre = { alertas_pagados: { guia: string; remision: string | null }[]; cola: { resumen: { est_orden_v: number; n: number; mas_48h: number }[] };
+        cancelaciones: { sin_motivo_valido: { motivo: string }[]; por_motivo: { motivo: string; n: number }[] };
+        remisiones: { anuladas: { con_reemplazo: number; sin_reemplazo: unknown[] } } };
+      const torre = () => como(dueno, async () => (await db.query<{ t: Torre }>(`select public.torre_operativa('TIENDA_ING') t`)).rows[0]!.t);
+      let t = await torre();
+      expect(t.alertas_pagados.map((a) => a.guia)).toEqual(['GP41']);
+      expect(t.cola.resumen).toMatchObject([{ est_orden_v: 1, n: 1, mas_48h: 1 }]);
+      expect(t.cancelaciones.sin_motivo_valido.map((x) => x.motivo)).toEqual(['x']);
+      expect(t.cancelaciones.por_motivo).toEqual(expect.arrayContaining([expect.objectContaining({ motivo: 'Sin contacto', n: 1 })]));
+      expect(t.remisiones.anuladas).toMatchObject({ con_reemplazo: 1, sin_reemplazo: [] });
+      // Se reembolsó: alguien lo registra y la alerta sale.
+      await como(dueno, () => db.query(`select public.torre_cerrar_alerta('TIENDA_ING', 'GP41', 'Reembolso por transferencia')`));
+      t = await torre();
+      expect(t.alertas_pagados).toEqual([]);
+      // Sin el módulo "torre" no se ve nada.
+      expect(await como(null, async () => (await db.query<{ t: Torre | null }>(`select public.torre_operativa('TIENDA_ING') t`)).rows[0]!.t)).toBeNull();
     });
 
     it('guarda wallet y novedades, y rechaza recursos o cuentas desconocidas', async () => {

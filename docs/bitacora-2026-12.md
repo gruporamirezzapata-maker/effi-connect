@@ -71,3 +71,17 @@
 - En Effi una orden queda **anulada (vigente = 0) al remisionarla**: "vigente" no sirve para saber si se canceló. Cancelada = anulada sin remisión. Las vigentes son las que todavía no se han remisionado.
 - El motivo de la anulación está en `observacion_anular` (por ejemplo "Número errado") y lo que pidió la clienta en un MODIFICO está al final de la observación ("CAMBIO CLIENTE: …"). Ninguno de los dos se guarda hoy; hay que decidir cómo traerlos sin datos personales.
 - El estado 4 (Entregada) no aparece en ninguna orden desde agosto.
+
+## 16 dic — Etapa 3 (datos): torre operativa
+
+**Estado: preparado, sin aplicar.** Espera aprobación de Cristian. La pantalla va en un PR aparte.
+
+**Diseño aprobado (Mano, 16 dic):** para Daniela y Estefanía. Deciden qué orden atender primero, qué pedidos se caen y por qué, qué despacho está trabado, y atienden de primero los pagados cuya guía cae en novedad o devolución. Quedó bien si los conteos por estado cuadran con Effi, ninguna cancelación queda sin motivo válido y las órdenes con más de 2 días en Generada bajan semana a semana.
+
+**Reglas confirmadas por Mano:** orden anulada sin remisión = cancelación definitiva, con motivo válido; la remisión de reemplazo se crea duplicando la anulada; hay remisiones sin orden (muestras); devolución de un pagado = devolución de venta en Effi y luego reenvío o reembolso; "NTC" = no tiene cobertura.
+
+**Prueba previa (Effi, sin guardar datos):** de 34 remisiones anuladas sin guía en noviembre, 19 tienen reemplazo de la misma clienta a menos de 2,5 min (8 idénticas, 11 con cambios) y 15 son venta perdida. De 830 órdenes canceladas desde septiembre, 186 son "repetido": no son pedidos perdidos y no cuentan en la tasa.
+
+**Cambios (`20261216100000_torre_operativa.sql`):** `effi_texto_seguro` (tapa correos y números largos), `effi_motivo_grupo`; huella de clienta (md5 de cuenta + id interno de Effi), motivo de anulación y grupo en órdenes y remisiones; `dropshipping` en remisiones; `v_remision_reemplazo`; `app_torre_cierres` + `torre_cerrar_alerta`; `torre_operativa(cuenta, días)` con módulo nuevo "torre"; recarga de órdenes y remisiones desde el 24 ago.
+
+**Verificación en producción (pendiente):** motivos por grupo contra la muestra; reemplazos de noviembre = 19; alerta de pagados con el caso PPAL-13067 abierto; cola por estado contra Effi.
