@@ -115,3 +115,9 @@
 **Verificación:** desde septiembre, "Otro" bajó de 15 motivos a 1. `torre_operativa` probada con la sesión del dueño: cola 42 Generada / 36 CONFIRMADO / 16 MODIFICO, último corte = 12 m del día hábil anterior, 2 alertas de pagados, 5 remisiones sin guía tras el corte, cancelación contraentrega 5,6 % (30 días).
 
 **Hallazgo:** la tasa de cancelación de pagados salía vacía. En Effi toda orden llega como "Contado a 1 día"; el pago anticipado solo se ve en la pasarela de la observación (Bold, Addi, Sistecrédito) y después en la remisión de contado. Últimos 30 días: 342 órdenes con esas etiquetas, ninguna cancelada. Se corrige en `20261216120000_orden_pagada.sql` (PR aparte, sin aplicar).
+
+## 16 dic — Órdenes pagadas por pasarela aplicada
+
+**Estado: aplicada en producción** con aprobación de Cristian: `20261216120000_orden_pagada.sql` → merge del PR #9.
+
+**Verificación:** tasa de cancelación a 30 días en la torre: pagados 0 % (antes vacía), contraentrega 6,5 % (antes 5,6 %, porque los pagados ya no cuentan en el denominador).
