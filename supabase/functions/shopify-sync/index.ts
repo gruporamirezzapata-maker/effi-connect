@@ -11,7 +11,7 @@
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const API = '2026-10';
-const MARCAS = ['ZENIT', 'NOARA'];
+const MARCAS = ['ZENIT', 'NOARA', 'KORA'];
 const CUENTA_RE = /^[A-Z0-9_]{3,32}$/;
 // Solo los campos que guarda shopify_upsert_pedido (la dirección llega, pero solo se guardan ciudad y departamento).
 const CAMPOS = ['id', 'name', 'created_at', 'updated_at', 'cancelled_at', 'cancel_reason', 'financial_status', 'fulfillment_status',

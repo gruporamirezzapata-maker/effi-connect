@@ -678,6 +678,7 @@ describe('migraciones de Supabase', () => {
       expect(c.rows[0]!.n).toBe(2);
       const cron = await db.query<{ schedule: string }>(`select schedule from cron.job where jobname = 'shopify-releer-diario'`);
       expect(cron.rows[0]!.schedule).toBe('0 9 * * *');
+      await db.query(`select public.shopify_upsert_pedidos('TIENDA_SHOP', 'KORA', $1::jsonb)`, [JSON.stringify([{ id: 5201, line_items: [] }])]);
     });
   });
 

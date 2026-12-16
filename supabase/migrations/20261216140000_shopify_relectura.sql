@@ -4,6 +4,10 @@
 -- Credenciales y subdominios de tienda: secretos de Supabase (SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET,
 -- SHOPIFY_SHOP_<MARCA>), los pega Cristian. La relectura diaria toma las cuentas y marcas que ya recibieron webhooks.
 
+-- Kora (primera tienda de la cuenta Effi, desde el 31 mar 2026) también puede tener pedidos de Shopify.
+alter table public.shopify_pedidos drop constraint shopify_pedidos_marca_check;
+alter table public.shopify_pedidos add constraint shopify_pedidos_marca_check check (marca in ('ZENIT', 'NOARA', 'KORA'));
+
 create function public.shopify_upsert_pedidos(p_cuenta text, p_marca text, p jsonb) returns int
 language plpgsql security definer set search_path = '' as $$
 declare x jsonb; n int := 0;
