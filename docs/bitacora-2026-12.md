@@ -107,3 +107,11 @@
 **Quedó bien si:** la cola cuadra con las órdenes vigentes de Effi, no quedan cancelaciones "Sin motivo válido" nuevas y las órdenes de más de 48 h bajan semana a semana.
 
 **Cambios:** módulo "torre" (se asigna en Usuarios y permisos), pantalla `/torre`, componente `torre-operativa.tsx`; migración `20261216110000_motivos_ajuste.sql` con los grupos que caían en "Otro" y el grupo nuevo "Pedido de prueba".
+
+## 16 dic — Etapa 3 (pantalla) aplicada
+
+**Estado: aplicada en producción** con aprobación de Cristian: `20261216110000_motivos_ajuste.sql` → merge del PR #8 (Vercel desplegó `main`).
+
+**Verificación:** desde septiembre, "Otro" bajó de 15 motivos a 1. `torre_operativa` probada con la sesión del dueño: cola 42 Generada / 36 CONFIRMADO / 16 MODIFICO, último corte = 12 m del día hábil anterior, 2 alertas de pagados, 5 remisiones sin guía tras el corte, cancelación contraentrega 5,6 % (30 días).
+
+**Hallazgo:** la tasa de cancelación de pagados salía vacía. En Effi toda orden llega como "Contado a 1 día"; el pago anticipado solo se ve en la pasarela de la observación (Bold, Addi, Sistecrédito) y después en la remisión de contado. Últimos 30 días: 342 órdenes con esas etiquetas, ninguna cancelada. Se corrige en `20261216120000_orden_pagada.sql` (PR aparte, sin aplicar).

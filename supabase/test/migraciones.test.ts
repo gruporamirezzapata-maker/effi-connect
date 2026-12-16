@@ -542,6 +542,9 @@ describe('migraciones de Supabase', () => {
       const r = await leer();
       expect(r).toMatchObject({ est: 2, rem: '50' });
       expect(r.desde).not.toBe('2026-11-03 14:00');
+      // Pagada por pasarela: la orden sigue en "Contado a 1 día" pero la observación trae Bold.
+      await ingest('ordenes', [{ ...o, observacion: 'Pago con Bold' }]);
+      expect((await leer()).pagada).toBe(true);
       const crons = await db.query<{ jobname: string }>(`select jobname from cron.job where jobname like 'effi-releer-ordenes%' order by 1`);
       expect(crons.rows.map((x) => x.jobname)).toEqual(['effi-releer-ordenes-45d', 'effi-releer-ordenes-7d']);
     });
