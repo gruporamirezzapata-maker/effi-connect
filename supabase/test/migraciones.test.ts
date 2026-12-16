@@ -640,6 +640,37 @@ describe('migraciones de Supabase', () => {
     });
   });
 
+  describe('pedidos de Shopify', () => {
+    it('guarda el pedido sin datos de la clienta y no deja que un webhook viejo pise uno nuevo', async () => {
+      await db.exec(`insert into public.effi_accounts (slug, nombre, tipo, pais, divisa, tz_offset_min) values ('TIENDA_SHOP', 'Shop', 'tienda', 'CO', 'COP', -300) on conflict do nothing`);
+      const p = {
+        id: 5001, name: '#1001', created_at: '2026-12-16T10:00:00-05:00', updated_at: '2026-12-16T10:05:00-05:00', cancelled_at: null,
+        financial_status: 'pending', fulfillment_status: null, payment_gateway_names: ['Cash on Delivery (COD)'], source_name: 'web',
+        tags: 'releasit_cod_form, cod', currency: 'COP', subtotal_price: '99900.00', total_discounts: '50100.00', total_price: '99900.00',
+        total_shipping_price_set: { shop_money: { amount: '0.00' } }, test: false, email: 'x@y.co', phone: '3000000000', note: 'Llamar',
+        customer: { first_name: 'No', last_name: 'Guardar' },
+        shipping_address: { name: 'No Guardar', address1: 'Calle 1', phone: '3000000000', city: 'Ciudad', province: 'Depto' },
+        line_items: [{ variant_id: 77, product_id: 7, sku: 'ABC', title: 'Prenda', variant_title: 'Negro / S-M', quantity: 3, price: '50000.00', total_discount: '50100.00' }],
+      };
+      const up = (x: unknown) => db.query(`select public.shopify_upsert_pedido('TIENDA_SHOP', 'ZENIT', $1::jsonb)`, [JSON.stringify(x)]);
+      await up(p);
+      const leer = async () => (await db.query<{ name: string; etiquetas: string[]; ciudad: string; total: string; cancelado: string | null; lineas: unknown[] }>(
+        `select name, etiquetas, ciudad, total::text, cancelado_en::text cancelado, lineas from public.shopify_pedidos where cuenta = 'TIENDA_SHOP' and id = 5001`)).rows[0]!;
+      expect(await leer()).toMatchObject({ name: '#1001', etiquetas: ['releasit_cod_form', 'cod'], ciudad: 'Ciudad', total: '99900.00', cancelado: null });
+      expect((await leer()).lineas).toEqual([{ variante: 77, producto: 7, sku: 'ABC', titulo: 'Prenda', variante_titulo: 'Negro / S-M', cantidad: 3, precio: 50000, descuento: 50100 }]);
+      const fila = (await db.query<{ t: string }>(`select row_to_json(s)::text t from public.shopify_pedidos s where cuenta = 'TIENDA_SHOP'`)).rows[0]!.t;
+      expect(fila).not.toMatch(/x@y\.co|3000000000|Guardar|Calle 1|Llamar/);
+      // Cancelado en la tienda.
+      await up({ ...p, updated_at: '2026-12-16T11:00:00-05:00', cancelled_at: '2026-12-16T11:00:00-05:00', cancel_reason: 'customer' });
+      expect((await leer()).cancelado).not.toBeNull();
+      // Un webhook anterior que llega tarde no revive el pedido.
+      await up(p);
+      expect((await leer()).cancelado).not.toBeNull();
+      const priv = await db.query<{ ok: boolean }>(`select has_function_privilege('authenticated', 'public.shopify_upsert_pedido(text, text, jsonb)', 'execute') ok`);
+      expect(priv.rows[0]!.ok).toBe(false);
+    });
+  });
+
   describe('script conectar-cuenta-effi.sql', () => {
     const script = readFileSync(join(SUPABASE, 'scripts', 'conectar-cuenta-effi.sql'), 'utf8');
 

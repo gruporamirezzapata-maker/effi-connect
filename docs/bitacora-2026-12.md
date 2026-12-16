@@ -121,3 +121,13 @@
 **Estado: aplicada en producción** con aprobación de Cristian: `20261216120000_orden_pagada.sql` → merge del PR #9.
 
 **Verificación:** tasa de cancelación a 30 días en la torre: pagados 0 % (antes vacía), contraentrega 6,5 % (antes 5,6 %, porque los pagados ya no cuentan en el denominador).
+
+## 16 dic — Etapa 4 (datos): pedidos de Shopify por webhook
+
+**Estado: preparado, sin aplicar.** Espera aprobación de Cristian.
+
+**Para qué:** cuadrar Shopify contra Effi (tolerancia de pérdida 0 %): pedidos de la tienda que no llegaron a Effi y artículos o variantes que no coinciden con la orden.
+
+**Cambios:** `20261216130000_pedidos_shopify.sql` (`shopify_pedidos` sin datos de la clienta, solo ciudad y departamento; `shopify_webhook_eventos` para no procesar dos veces una entrega; `shopify_upsert_pedido`, que no deja que un webhook viejo pise uno más nuevo) y la Edge Function `shopify-webhook`, que valida la firma HMAC con la clave de cada tienda (secretos `SHOPIFY_WEBHOOK_SECRET_ZENIT` y `SHOPIFY_WEBHOOK_SECRET_NOARA`, los pega Cristian) y no guarda el cuerpo.
+
+**Orden:** migración → desplegar `shopify-webhook` (sin JWT: la protege la firma) → Cristian pega las dos claves y crea los webhooks orders/create, orders/updated y orders/cancelled en cada tienda → verificar los primeros pedidos contra Shopify y Effi. La relectura diaria por la API de Shopify va en un bloque aparte.
