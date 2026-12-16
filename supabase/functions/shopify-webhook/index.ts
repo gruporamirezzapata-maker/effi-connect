@@ -12,7 +12,7 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const MAX_BYTES = 2_000_000;
 const CUENTA_RE = /^[A-Z0-9_]{3,32}$/;
-const MARCAS = new Set(['ZENIT', 'NOARA']);
+const MARCAS = new Set(['ZENIT', 'NOARA', 'KORA']);
 const TOPICS = new Set(['orders/create', 'orders/updated', 'orders/cancelled']);
 
 const json = (status: number, body: unknown) =>

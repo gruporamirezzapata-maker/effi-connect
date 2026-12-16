@@ -669,6 +669,17 @@ describe('migraciones de Supabase', () => {
       const priv = await db.query<{ ok: boolean }>(`select has_function_privilege('authenticated', 'public.shopify_upsert_pedido(text, text, jsonb)', 'execute') ok`);
       expect(priv.rows[0]!.ok).toBe(false);
     });
+
+    it('la relectura guarda pedidos en lote y queda programada a diario', async () => {
+      const lote = [5101, 5102].map((id) => ({ id, name: `#${id}`, created_at: '2026-09-02T10:00:00-05:00', updated_at: '2026-09-02T10:00:00-05:00', line_items: [] }));
+      const n = await db.query<{ n: number }>(`select public.shopify_upsert_pedidos('TIENDA_SHOP', 'NOARA', $1::jsonb) n`, [JSON.stringify(lote)]);
+      expect(n.rows[0]!.n).toBe(2);
+      const c = await db.query<{ n: number }>(`select count(*)::int n from public.shopify_pedidos where cuenta = 'TIENDA_SHOP' and marca = 'NOARA'`);
+      expect(c.rows[0]!.n).toBe(2);
+      const cron = await db.query<{ schedule: string }>(`select schedule from cron.job where jobname = 'shopify-releer-diario'`);
+      expect(cron.rows[0]!.schedule).toBe('0 9 * * *');
+      await db.query(`select public.shopify_upsert_pedidos('TIENDA_SHOP', 'KORA', $1::jsonb)`, [JSON.stringify([{ id: 5201, line_items: [] }])]);
+    });
   });
 
   describe('script conectar-cuenta-effi.sql', () => {
