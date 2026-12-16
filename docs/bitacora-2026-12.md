@@ -85,3 +85,15 @@
 **Cambios (`20261216100000_torre_operativa.sql`):** `effi_texto_seguro` (tapa correos y números largos), `effi_motivo_grupo`; huella de clienta (md5 de cuenta + id interno de Effi), motivo de anulación y grupo en órdenes y remisiones; `dropshipping` en remisiones; `v_remision_reemplazo`; `app_torre_cierres` + `torre_cerrar_alerta`; `torre_operativa(cuenta, días)` con módulo nuevo "torre"; recarga de órdenes y remisiones desde el 24 ago.
 
 **Verificación en producción (pendiente):** motivos por grupo contra la muestra; reemplazos de noviembre = 19; alerta de pagados con el caso PPAL-13067 abierto; cola por estado contra Effi.
+
+## 16 dic — Etapa 3 (datos) aplicada y verificada
+
+**Estado: aplicada en producción** con aprobación de Cristian: `20261216100000_torre_operativa.sql` → merge del PR #6. Recarga desde el 24 ago: 8.775 órdenes y 8.015 remisiones; todas con huella de clienta y todas las anuladas con motivo.
+
+**Verificación:**
+- Cola: 93 órdenes vigentes (41 Generada, 36 CONFIRMADO EFFICHAT, 16 MODIFICO) = 93 vigentes en `orden_v` de Effi.
+- Remisiones anuladas creadas en noviembre: 25, igual que Effi. La cifra de 34 de la prueba previa mezclaba remisiones de finales de octubre y comienzos de diciembre. De las 25: 12 con reemplazo (3 con total distinto) y 13 sin reemplazo, todas con un motivo que lo explica (falta de producto, sin cobertura, no pagó, cliente cancela).
+- Alerta de pagados (90 días): 2 casos abiertos, ambos devolución en Coordinadora; uno es el ya conocido de noviembre y el otro es de octubre (fuera de la ventana de 60 días de la prueba previa).
+- Motivos de órdenes canceladas desde septiembre: Sin contacto 384, Cliente cancela 226, Repetido 207, el resto con menos de 10 cada uno.
+
+**Pendiente de ajuste (va con la pantalla):** algunos motivos caen en "Otro" y deberían agruparse: "falta de stock", "faltante", "nttc", "rehecha", "cambio de color", "corrige", pedidos de prueba y "sin información". Los motivos son texto libre y pueden traer nombres de clientas, que la máscara no tapa: solo los ve quien tiene el módulo "torre".
