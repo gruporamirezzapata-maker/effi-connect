@@ -559,6 +559,16 @@ describe('migraciones de Supabase', () => {
       expect(await g('cliente cancela, dice no haber hecho pedido')).toBe('No reconoce el pedido');
       expect(await g('no interesado')).toBe('Cliente cancela');
       expect(await g('Pedido pagado por anticipado. Se reemplaza por remisión con forma de pago Contado.')).toBe('Se rehace');
+      expect(await g('se anula por falta de stock en producto')).toBe('Falta de producto');
+      expect(await g('se anula por faltante en tangas')).toBe('Falta de producto');
+      expect(await g('nttc')).toBe('Sin cobertura');
+      expect(await g('Rehecha: clienta pide otro color en vez de rojo')).toBe('Se rehace');
+      expect(await g('Rehecha sin recaudo: clienta pago por Bold')).toBe('Se rehace');
+      expect(await g('Clienta corrige: 5 unidades')).toBe('Se rehace');
+      expect(await g('Pedido de prueba de automatización - no despachar')).toBe('Pedido de prueba');
+      expect(await g('sin información')).toBe('Sin motivo válido');
+      expect(await g('[número]')).toBe('Sin motivo válido');
+      expect(await g('se anula por direccion')).toBe('Error en el pedido');
       const t = (await db.query<{ t: string }>(`select public.effi_texto_seguro('Clienta (315 808 2803) dice<br />que no: a@b.co') t`)).rows[0]!.t;
       expect(t).toBe('Clienta ([número]) dice que no: [correo]');
     });
