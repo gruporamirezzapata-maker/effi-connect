@@ -131,3 +131,9 @@
 **Cambios:** `20261216130000_pedidos_shopify.sql` (`shopify_pedidos` sin datos de la clienta, solo ciudad y departamento; `shopify_webhook_eventos` para no procesar dos veces una entrega; `shopify_upsert_pedido`, que no deja que un webhook viejo pise uno más nuevo) y la Edge Function `shopify-webhook`, que valida la firma HMAC con la clave de cada tienda (secretos `SHOPIFY_WEBHOOK_SECRET_ZENIT` y `SHOPIFY_WEBHOOK_SECRET_NOARA`, los pega Cristian) y no guarda el cuerpo.
 
 **Orden:** migración → desplegar `shopify-webhook` (sin JWT: la protege la firma) → Cristian pega las dos claves y crea los webhooks orders/create, orders/updated y orders/cancelled en cada tienda → verificar los primeros pedidos contra Shopify y Effi. La relectura diaria por la API de Shopify va en un bloque aparte.
+
+## 16 dic — Etapa 4: webhooks de Shopify en producción y carga histórica preparada
+
+**Webhooks:** `20261216130000_pedidos_shopify.sql` aplicada y `shopify-webhook` v1 desplegada (sin JWT; la protege la firma). Cristian creó los webhooks en las dos tiendas (API 2026-10) y pegó las claves: la función responde 401 a una firma inválida en ambas marcas (antes 503 sin clave).
+
+**Carga histórica y relectura diaria (preparado, sin aplicar):** `20261216140000_shopify_relectura.sql` (`shopify_upsert_pedidos` en lote, `shopify_sync_corridas`, cron `shopify-releer-diario` a las 4 a. m. de Colombia) y la Edge Function `shopify-sync`. Lee `/orders.json` con los mismos campos del webhook y un token de 24 h por client credentials. Desde el 1 ene 2026 Shopify no deja crear apps personalizadas en el admin: la app se crea en el Dev Dashboard con `read_orders` y `read_all_orders`, y debe estar en la misma organización que la tienda. Carga propuesta: desde el 1 sep, por meses.
