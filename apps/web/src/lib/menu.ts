@@ -20,6 +20,7 @@ export type ItemMenu = {
 // que todavía no está ("pronto"). Las de solo dueño van en "Solo para ti".
 export const MENU_PRINCIPAL: ItemMenu[] = [
   { href: "/", label: "Datos", emoji: "🛒", estado: "vivo", modulo: "resumen" },
+  { href: "/torre", label: "Torre operativa", emoji: "🗼", estado: "vivo", modulo: "torre", noProveeduria: true },
   { href: "/despachos", label: "Despachos", emoji: "📦", estado: "vivo", modulo: "guias", noProveeduria: true },
   { href: "/pagos", label: "Pagos por verificar", emoji: "💸", estado: "vivo", noProveeduria: true, soloSocios: true },
   { href: "/oficina", label: "Disp. en Oficina", emoji: "🏤", estado: "vivo", modulo: "oficina", noProveeduria: true },

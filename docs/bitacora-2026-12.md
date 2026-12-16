@@ -97,3 +97,13 @@
 - Motivos de órdenes canceladas desde septiembre: Sin contacto 384, Cliente cancela 226, Repetido 207, el resto con menos de 10 cada uno.
 
 **Pendiente de ajuste (va con la pantalla):** algunos motivos caen en "Otro" y deberían agruparse: "falta de stock", "faltante", "nttc", "rehecha", "cambio de color", "corrige", pedidos de prueba y "sin información". Los motivos son texto libre y pueden traer nombres de clientas, que la máscara no tapa: solo los ve quien tiene el módulo "torre".
+
+## 16 dic — Etapa 3 (pantalla): Torre operativa
+
+**Estado: preparado, sin aplicar.** Espera aprobación de Cristian.
+
+**Para quién y qué decide:** Daniela y Estefanía. Arriba, los pedidos pagados cuya guía cayó en novedad o devolución (se cierran solos con una remisión nueva para la misma clienta, o a mano con una nota si hubo reembolso). Luego las órdenes sin remisionar de la más vieja a la más nueva (amarillo desde 24 h, rojo desde 48 h), la tasa de cancelación contra la tolerancia (contraentrega 10–15 %, pagados 0–3 %), las cancelaciones por motivo, las remisiones sin guía después del corte, las anuladas sin reemplazo y las remisiones sin orden.
+
+**Quedó bien si:** la cola cuadra con las órdenes vigentes de Effi, no quedan cancelaciones "Sin motivo válido" nuevas y las órdenes de más de 48 h bajan semana a semana.
+
+**Cambios:** módulo "torre" (se asigna en Usuarios y permisos), pantalla `/torre`, componente `torre-operativa.tsx`; migración `20261216110000_motivos_ajuste.sql` con los grupos que caían en "Otro" y el grupo nuevo "Pedido de prueba".

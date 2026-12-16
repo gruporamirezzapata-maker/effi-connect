@@ -3,6 +3,7 @@
 
 export const MODULOS = [
   { id: "resumen", nombre: "Datos", detalle: "Ventas, despachos, PyG y utilidad", rutas: ["/"] },
+  { id: "torre", nombre: "Torre operativa", detalle: "Órdenes por atender, cancelaciones, despachos trabados y pagados en devolución", rutas: ["/torre"] },
   { id: "global", nombre: "Global", detalle: "Todos los países juntos", rutas: ["/global"] },
   { id: "oficina", nombre: "Disponible en oficina", detalle: "CRM para llamar a los clientes", rutas: ["/oficina"] },
   { id: "guias", nombre: "Guías y En vivo", detalle: "Transportadoras, ciudades y la operación en vivo", rutas: ["/guias", "/en-vivo"] },
