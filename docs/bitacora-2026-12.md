@@ -167,3 +167,13 @@
 **Verificación (noviembre, con la sesión del dueño):** venta 223,14 M; costo de mercancía 79,08 M (= etapa 1); pauta 59,54 M, toda asignada (Zenit 45,32 M, Noara 14,22 M); utilidad neta antes de gastos 41,11 M (= valor previo). `pnpm check` 127/127 y `next build`.
 
 **Pendiente:** `app_gastos_mensuales` quedó sin uso; su borrado va en una migración aparte con confirmación. Gastos: cargar los extractos y clasificar los envíos por Llaves (el extracto no trae el destinatario). Convenio 50-50 de Alessia y Aurora: causarlo por día con la fórmula de las liquidaciones (hoy entra como gasto cuando se paga el corte).
+
+## 17 dic — Etapa 5b: convenios de utilidad compartida y tarifa por guía
+
+**Estado: aplicada en producción** con aprobación de Cristian: migración `20261217163755_convenios_y_costo_por_guia.sql` y merge del PR #19.
+
+**Qué quedó:** `app_convenios` causa por día de guía la parte del aliado en productos con utilidad compartida: (recaudo − fletes − costo del producto − alistamiento y servicio por guía − pauta de sus campañas) × reparto + alistamiento. Usa las mismas cifras del wallet que la venta. `app_costos_guia` causa una tarifa por guía generada no anulada con vigencia. Ambos entran a `app_gastos_periodo` (misma firma) y por ahí a `kpi_resultados` y `kpi_utilidad`. `kpi_resultados_convenios` (solo socios) alimenta el panel "Convenios" de `/utilidad`, con un estimado de lo pendiente de girar desde el último corte. El giro real se clasifica como `pago_causado` (no resta). Los aliados y los patrones reales viven solo en la base.
+
+**Verificación:** el cálculo sobre las 108 guías del último corte del convenio da el recaudo y el costo del producto exactos, y los fletes con $26 de diferencia. Noviembre con la sesión del dueño: convenios 1,82 M, tarifa por guía 5,00 M (2.176 guías), utilidad neta 34,28 M (41,11 M − 6,82 M). `pnpm check` 128/128.
+
+**Supuestos:** la tarifa por guía corre desde el 30 mar (inicio de los datos) hasta el 14 dic; desde el 15 dic el operador cobra fee fijo. El corte se liquida por guía liquidada y aquí se causa por día de guía: los totales convergen, los periodos no coinciden uno a uno.
