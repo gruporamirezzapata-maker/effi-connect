@@ -308,7 +308,7 @@ describe('migraciones de Supabase', () => {
         insert into public.effi_guias (cuenta, empresa, sucursal, id, guia, fecha_trans, est_guia_efficommerce, valor_declarado)
           values ('T_MOD', 3, 1, 1, 'G1', now(), 2, 100);
         insert into public.app_publicidad_diaria (cuenta, fecha, cuenta_ads, monto_cop) values ('T_MOD', '${hoy}', 'ads1', 5000);
-        insert into public.app_gastos_mensuales (cuenta, mes, tipo, concepto, monto) values ('T_MOD', '${mes}', 'apps', 'herramienta', 700);
+        insert into public.app_gastos (cuenta, fecha, categoria, concepto, monto, origen) values ('T_MOD', '${hoy}', 'software', 'herramienta', 700, 'manual');
       `);
     });
 
@@ -328,7 +328,7 @@ describe('migraciones de Supabase', () => {
     const filasPublicidad = (u: string) =>
       como(u, async () => {
         const r = await db.query<{ a: number; b: number }>(
-          "select (select count(*) from public.app_publicidad_diaria)::int as a, (select count(*) from public.app_gastos_mensuales)::int as b",
+          "select (select count(*) from public.app_publicidad_diaria)::int as a, (select count(*) from public.app_gastos)::int as b",
         );
         return r.rows[0];
       });
@@ -346,8 +346,8 @@ describe('migraciones de Supabase', () => {
       const u = await utilidad(conResumen);
       expect(Number(u.pub)).toBe(5000);
       expect(Number(u.apps)).toBe(700);
-      // Las tablas de publicidad son solo de dueño y socios, aunque el empleado tenga "resumen"; los gastos sí los ve.
-      expect(await filasPublicidad(conResumen)).toEqual({ a: 0, b: 1 });
+      // Publicidad y el detalle de gastos son solo de dueño y socios, aunque el empleado tenga "resumen": ve el total en el P&L.
+      expect(await filasPublicidad(conResumen)).toEqual({ a: 0, b: 0 });
     });
 
     it('un pedido pagado cuenta como venta por el total de su remisión, y sin "resumen" no se ve', async () => {
@@ -388,6 +388,52 @@ describe('migraciones de Supabase', () => {
         expect(Number((await utilidad(u)).pub)).toBe(5000);
         expect(await filasPublicidad(u)).toEqual({ a: 1, b: 1 });
       }
+    });
+
+    it('resultados por marca, canal y forma de pago; pauta por regla de campaña; gastos fijos causados por día', async () => {
+      await db.exec(`
+        insert into public.app_ecommerce_marca (cuenta, ecommerce, marca, canal) values ('T_MOD', 9, 'Noara', 'whatsapp');
+        select public.effi_upsert_remisiones('T_MOD', 3, jsonb_build_array(jsonb_build_object(
+          'id', '60', 'sucursal', '1', 'fecha_trans', to_char(now() at time zone 'UTC', 'YYYY-MM-DD HH24:MI:SS'), 'total', '50000.0000', 'devolucion', '0',
+          'p_costo_promedio_empresa', '20000.0000', 'vigente', '1', 'ecommerce', '9', 'nombre_ecommerce', 'Tienda de prueba',
+          'lista_formas_pago', jsonb_build_array(jsonb_build_object('t_forma_pago', '1', 'tipo_forma_pago', 'Contado', 'valor', '50000.00')))));
+        insert into public.app_publicidad_campanas (cuenta, fecha, cuenta_ads, campana, monto_cop) values
+          ('T_MOD', '${hoy}', 'ads1', 'BODY prueba', 4000), ('T_MOD', '${hoy}', 'ads1', 'Otra', 1000);
+        insert into public.app_publicidad_reglas (cuenta, campana_patron, marca, canal) values ('T_MOD', 'body', 'Noara', 'tienda');
+        insert into public.app_gastos_fijos (cuenta, concepto, categoria, monto_mensual, desde) values ('T_MOD', 'Fee operación', 'operacion', 3100, '${mes}');
+        insert into public.app_gastos (cuenta, fecha, categoria, concepto, monto, origen, gasto_fijo)
+          select 'T_MOD', '${hoy}', 'operacion', 'Pago del fee', 3100, 'extracto', id from public.app_gastos_fijos where cuenta = 'T_MOD';
+        insert into public.app_gastos (cuenta, fecha, categoria, concepto, monto, origen) values ('T_MOD', '${hoy}', 'mercancia', 'Compra', 9999, 'manual');
+      `);
+      type R = {
+        ventas: { marca: string; canal: string; forma: string; venta: string; costo: string }[];
+        pauta: { marca: string; canal: string | null; cop: string }[];
+        gastos: { categoria: string; origen: string; monto: string }[];
+      };
+      const leer = (u: string) => como(u, async () =>
+        (await db.query<{ r: R }>(`select public.kpi_resultados('T_MOD', '${hoy}', '${hoy}') as r`)).rows[0]!.r);
+      const r = await leer(dueno);
+      const noara = r.ventas.find((v) => v.marca === 'Noara')!;
+      expect(noara).toMatchObject({ canal: 'whatsapp', forma: 'pagado' });
+      expect(Number(noara.venta)).toBe(50000);
+      expect(Number(noara.costo)).toBe(20000);
+      expect(r.pauta.map((p) => [p.marca, p.canal, Number(p.cop)])).toEqual([['Noara', 'tienda', 4000], ['Sin asignar', null, 1000]]);
+      // El fijo se causa por día (3.100 / días del mes); su pago en el extracto y la compra de mercancía no restan.
+      const dias = new Date(Number(hoy.slice(0, 4)), Number(hoy.slice(5, 7)), 0).getDate();
+      expect(r.gastos.map((g) => [g.categoria, g.origen])).toEqual([['operacion', 'fijo'], ['software', 'manual']]);
+      expect(Number(r.gastos[0]!.monto)).toBeCloseTo(3100 / dias, 6);
+      // Sin ser socio no hay resultados, aunque tenga "resumen"; en kpi_utilidad ve el total de gastos pero no el detalle.
+      const e = await leer(conResumen);
+      expect(e.ventas).toEqual([]);
+      expect(e.gastos).toEqual([]);
+      const det = await como(conResumen, async () => (await db.query<{ d: unknown[] }>(
+        `select public.kpi_utilidad('T_MOD', '${hoy}', '${hoy}') -> 'gastos' -> 'apps' -> 'detalle' as d`)).rows[0]!.d);
+      expect(det).toEqual([]);
+      await db.exec(`
+        delete from public.app_gastos where cuenta = 'T_MOD' and categoria <> 'software';
+        delete from public.app_gastos_fijos where cuenta = 'T_MOD';
+        delete from public.app_publicidad_campanas where cuenta = 'T_MOD';
+        delete from public.effi_remisiones where cuenta = 'T_MOD';`);
     });
 
     it('app_cuentas_visibles_en es la unión de los módulos y no la puede ejecutar anon', async () => {
