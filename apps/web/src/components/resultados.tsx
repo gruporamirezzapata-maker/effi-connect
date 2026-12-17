@@ -8,7 +8,12 @@ type Venta = {
   venta: number; costo: number; flete: number; flete_dev: number; otros_costos: number; otros_ingresos: number; proyeccion_dev: number;
 };
 type Pauta = { marca: string; canal: string | null; monto: number; cop: number; campanas: { cuenta_ads: string; campana: string; monto: number }[] };
-type Gasto = { categoria: string; nombre: string; concepto: string; marca: string | null; origen: "manual" | "extracto" | "fijo"; monto: number; n: number | null };
+type Gasto = { categoria: string; nombre: string; concepto: string; marca: string | null; origen: "manual" | "extracto" | "fijo" | "por_guia" | "convenio"; monto: number; n: number | null };
+export type Convenio = {
+  id: number; nombre: string; guias: number; entregadas: number; recaudo: number; fletes: number; costo: number;
+  alistamiento: number; servicio: number; pauta: number; utilidad: number; participacion: number; total: number;
+  liquidado_hasta: string | null; pendiente_giro: number | null;
+};
 export type DatosResultados = {
   desde: string; hasta: string; ventas: Venta[]; pauta: Pauta[]; pauta_ultimo_dia: string | null;
   gastos: Gasto[]; sin_clasificar: { n: number; monto: number }; flete_dev_prom: number | null;
@@ -21,7 +26,7 @@ const canalTxt = (c: string | null) => (c === "whatsapp" ? "WhatsApp" : c === "t
 const contrib = (v: Venta) => N(v.venta) - N(v.costo) - N(v.flete) - N(v.flete_dev) - N(v.otros_costos) + N(v.otros_ingresos) - N(v.proyeccion_dev);
 const semContrib = (c: number, venta: number): Semaforo => (venta <= 0 ? "nada" : c / venta >= 0.15 ? "verde" : c >= 0 ? "naranja" : "rojo");
 
-export function Resultados({ cuenta, datos, hoy }: { cuenta: string; datos: DatosResultados; hoy: string }) {
+export function Resultados({ cuenta, datos, hoy, convenios = [] }: { cuenta: string; datos: DatosResultados; hoy: string; convenios?: Convenio[] }) {
   const $ = (v: unknown) => dinero(v, cuenta);
   const ventas = datos.ventas;
   const tot = ventas.reduce((a, v) => ({
@@ -53,7 +58,7 @@ export function Resultados({ cuenta, datos, hoy }: { cuenta: string; datos: Dato
     const k = g.categoria;
     a[k] ??= { nombre: g.nombre, monto: 0, fijo: 0 };
     a[k].monto += N(g.monto);
-    if (g.origen === "fijo") a[k].fijo += N(g.monto);
+    if (g.origen !== "manual" && g.origen !== "extracto") a[k].fijo += N(g.monto);
     return a;
   }, {})).sort((a, b) => b.monto - a.monto);
 
@@ -137,10 +142,10 @@ export function Resultados({ cuenta, datos, hoy }: { cuenta: string; datos: Dato
             </TablaScroll>
           )}
         </Panel>
-        <Panel titulo="Gastos por categoría" detalle="Solo lo que resta en el P&L. Los fijos se causan por día; su pago en el extracto no se resta otra vez.">
+        <Panel titulo="Gastos por categoría" detalle="Solo lo que resta en el P&L. Lo causado (fijos por día, tarifas por guía y convenios) no se resta otra vez cuando se paga en el extracto.">
           {porCategoria.length === 0 ? <Vacio>Sin gastos registrados en el periodo. Agrégalos abajo o importa el extracto.</Vacio> : (
             <TablaScroll>
-              <thead><tr><th>Categoría</th><th className="text-right">Monto</th><th className="text-right">De fijos</th></tr></thead>
+              <thead><tr><th>Categoría</th><th className="text-right">Monto</th><th className="text-right">Causado</th></tr></thead>
               <tbody>
                 {porCategoria.map((g) => (
                   <tr key={g.nombre}><td>{g.nombre}</td><td className="num text-right">{$(g.monto)}</td><td className="num text-right text-muted">{g.fijo ? $(g.fijo) : "—"}</td></tr>
@@ -150,6 +155,29 @@ export function Resultados({ cuenta, datos, hoy }: { cuenta: string; datos: Dato
           )}
         </Panel>
       </div>
+      {convenios.length > 0 && (
+        <Panel titulo="Convenios de utilidad compartida" detalle="Por día de guía, con las cifras del wallet: recaudo − fletes − producto − alistamiento − servicio − pauta del producto. La parte del aliado más su alistamiento entra a gastos. Pendiente de giro: desde el último corte hasta hoy, estimado (el corte se hace por guía liquidada).">
+          <TablaScroll>
+            <thead><tr><th>Convenio</th><th className="text-right">Guías</th><th className="text-right">Recaudo</th><th className="text-right">Fletes</th><th className="text-right">Producto</th><th className="text-right">Alist. + servicio</th><th className="text-right">Pauta</th><th className="text-right">Utilidad</th><th className="text-right">Al aliado</th><th className="text-right">Pendiente de giro</th></tr></thead>
+            <tbody>
+              {convenios.map((c) => (
+                <tr key={c.id}>
+                  <td>{c.nombre}</td>
+                  <td className="num text-right">{entero(c.guias)}</td>
+                  <td className="num text-right">{$(c.recaudo)}</td>
+                  <td className="num text-right">{$(c.fletes)}</td>
+                  <td className="num text-right">{$(c.costo)}</td>
+                  <td className="num text-right">{$(N(c.alistamiento) + N(c.servicio))}</td>
+                  <td className="num text-right">{$(c.pauta)}</td>
+                  <td className={`num text-right ${N(c.utilidad) < 0 ? "text-red" : ""}`}>{$(c.utilidad)}</td>
+                  <td className="num text-right">{$(c.total)}</td>
+                  <td className="num text-right text-muted">{c.pendiente_giro == null ? "—" : $(c.pendiente_giro)}{c.liquidado_hasta ? ` (desde ${c.liquidado_hasta})` : ""}</td>
+                </tr>
+              ))}
+            </tbody>
+          </TablaScroll>
+        </Panel>
+      )}
     </div>
   );
 }

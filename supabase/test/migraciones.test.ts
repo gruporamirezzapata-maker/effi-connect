@@ -436,6 +436,50 @@ describe('migraciones de Supabase', () => {
         delete from public.effi_remisiones where cuenta = 'T_MOD';`);
     });
 
+    it('convenio 50-50: la parte del aliado y su alistamiento se causan por día de guía; la tarifa por guía también', async () => {
+      // Guía con recaudo 100.000, flete 15.000 y costo 24.000 en el wallet; su orden trae el producto del convenio.
+      await db.exec(`
+        insert into public.effi_guias (cuenta, empresa, sucursal, id, guia, fecha_trans, est_guia_efficommerce, recaudo, valor_recaudo, t_trans_ref, sucursal_ref, id_ref)
+          values ('T_MOD', 3, 1, 7, 'G7', now(), 2, true, 100000, 4, 1, 70);
+        select public.effi_upsert_remisiones('T_MOD', 3, jsonb_build_array(jsonb_build_object(
+          'id', '70', 'sucursal', '1', 'fecha_trans', to_char(now() at time zone 'UTC', 'YYYY-MM-DD HH24:MI:SS'), 'total', '100000.0000', 'devolucion', '0',
+          'p_costo_promedio_empresa', '24000.0000', 'vigente', '1',
+          'lista_formas_pago', jsonb_build_array(jsonb_build_object('t_forma_pago', '2', 'tipo_forma_pago', 'Contado a 1 día', 'valor', '100000.00')))));
+        insert into public.effi_ordenes (cuenta, empresa, sucursal, id, fecha_trans, vigente, sucursal_remision_v, id_remision_v, detalles)
+          values ('T_MOD', 3, 1, 700, now(), false, 1, 70, '[{"descripcion": "Blusa Prueba (S-M)", "cantidad": 5, "costo": 4800}]');
+        insert into public.effi_wallet (cuenta, id, t_movimiento, valor, vigente, fecha_trans, guia_inicial) values
+          ('T_MOD', 701, 1, 100000, true, now(), 'G7'), ('T_MOD', 702, 7, -15000, true, now(), 'G7'), ('T_MOD', 703, 13, -24000, true, now(), 'G7');
+        refresh materialized view public.effi_mv_guia_wallet;
+        insert into public.app_publicidad_campanas (cuenta, fecha, cuenta_ads, campana, monto_cop) values ('T_MOD', '${hoy}', 'ads1', 'Adsets - Blusa Prueba - ABO', 6000);
+        insert into public.app_convenios (cuenta, nombre, patron_articulo, patron_campana, reparto, alistamiento_guia, servicio_guia, desde)
+          values ('T_MOD', 'Convenio prueba', 'blusa prueba', 'blusa prueba', 0.5, 1650, 2300, '${mes}');
+        insert into public.app_costos_guia (cuenta, concepto, categoria, monto_guia, desde) values ('T_MOD', 'Servicio por guía', 'operacion', 2300, '${mes}');
+      `);
+      const k = await como(socio, async () => (await db.query<{ c: { guias: number; utilidad: string; participacion: string; total: string; pauta: string; pendiente_giro: string }[] }>(
+        `select public.kpi_resultados_convenios('T_MOD', '${hoy}', '${hoy}') as c`)).rows[0]!.c);
+      expect(k).toHaveLength(1);
+      // 100.000 − 15.000 − 24.000 − 1.650 − 2.300 − 6.000 = 51.050; al aliado 25.525 + 1.650 de alistamiento.
+      expect(k[0]!.guias).toBe(1);
+      expect(Number(k[0]!.pauta)).toBe(6000);
+      expect(Number(k[0]!.utilidad)).toBe(51050);
+      expect(Number(k[0]!.total)).toBe(27175);
+      expect(Number(k[0]!.pendiente_giro)).toBe(27175);
+      const g = await como(dueno, async () => (await db.query<{ r: { gastos: { origen: string; monto: string; n: number }[] } }>(
+        `select public.kpi_resultados('T_MOD', '${hoy}', '${hoy}') as r`)).rows[0]!.r.gastos);
+      expect(Number(g.find((x) => x.origen === 'convenio')!.monto)).toBe(27175);
+      const porGuia = g.find((x) => x.origen === 'por_guia')!;
+      expect(Number(porGuia.monto)).toBe(2300 * porGuia.n);
+      // Sin ser socio no ve el convenio.
+      expect(await como(conResumen, async () => (await db.query<{ c: unknown[] }>(
+        `select public.kpi_resultados_convenios('T_MOD', '${hoy}', '${hoy}') as c`)).rows[0]!.c)).toEqual([]);
+      await db.exec(`
+        delete from public.app_convenios where cuenta = 'T_MOD'; delete from public.app_costos_guia where cuenta = 'T_MOD';
+        delete from public.app_publicidad_campanas where cuenta = 'T_MOD'; delete from public.effi_wallet where cuenta = 'T_MOD' and id > 700;
+        refresh materialized view public.effi_mv_guia_wallet;
+        delete from public.effi_ordenes where cuenta = 'T_MOD' and id = 700; delete from public.effi_remisiones where cuenta = 'T_MOD';
+        delete from public.effi_guias where cuenta = 'T_MOD' and id = 7;`);
+    });
+
     it('app_cuentas_visibles_en es la unión de los módulos y no la puede ejecutar anon', async () => {
       const r = await como(conResumen, () => db.query<{ v: string[] }>("select public.app_cuentas_visibles_en(array['resumen', 'novedades']) as v"));
       expect(r.rows[0].v).toEqual(['T_MOD']);
