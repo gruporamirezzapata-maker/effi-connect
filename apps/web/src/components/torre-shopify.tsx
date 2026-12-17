@@ -18,7 +18,7 @@ export function TorreShopify({ cuenta, datos }: { cuenta: string; datos: DatosTo
   return (
     <>
       <Panel titulo="Pedidos de Shopify que no llegaron a Effi" className={perdidos.length ? "border-red/40" : ""}
-        detalle={<>Pedidos vivos con más de 2 horas y sin orden en Effi. Salen al crearse la orden o al cancelarlos en Shopify.{resumen && <> Últimos {datos.dias} días: {resumen}.</>}</>}>
+        detalle={<>Pedidos vivos con más de 2 horas y sin orden en Effi. Salen al crearse la orden, al cancelarlos en Shopify o al ponerles la etiqueta no-effi (pruebas de demanda sin producto en Effi).{resumen && <> Últimos {datos.dias} días: {resumen}.</>}</>}>
         {perdidos.length === 0 ? <Vacio>Todos los pedidos de la tienda tienen su orden en Effi.</Vacio> : (
           <TablaScroll>
             <thead><tr><th>Edad</th><th>Pedido</th><th>Marca</th><th>Pago</th><th className="text-right">Total</th><th>Creado</th></tr></thead>

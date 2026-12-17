@@ -3,7 +3,8 @@
 -- torre_shopify(cuenta, días) devuelve, para quien tenga el módulo "torre":
 --   1. sin_orden: pedidos de Shopify vivos (no cancelados ni de prueba), con más de 2 h, que no tienen orden en Effi.
 --      Cuenta desde que la tienda se conectó a la cuenta de Effi (primera orden de ese ecommerce): lo anterior no es pérdida.
---      Sale de la lista cuando la orden aparece en Effi o el pedido se cancela en Shopify.
+--      Sale de la lista cuando la orden aparece en Effi, el pedido se cancela en Shopify o se etiqueta "no-effi" en Shopify
+--      (pruebas de demanda sin producto vinculado, como la Blusa Portofino del 19–22 sep: no son pérdida).
 --   2. cambios_vinculo: variantes de Shopify que en los últimos N días empezaron a descontar otro artículo de Effi
 --      (alguien cambió el vínculo de la integración). Avisa para confirmar que fue a propósito.
 --   3. resumen por marca en la ventana: pedidos Shopify, con orden en Effi, sin orden.
@@ -23,6 +24,7 @@ language sql stable security definer set search_path = '' set timezone = 'UTC' a
     from public.shopify_pedidos p
     join conexion c on c.marca = p.marca and p.creado_en >= c.desde
     where p.cuenta = p_cuenta and (select ok from permitido) and p.cancelado_en is null and not p.prueba
+      and not ('no-effi' = any (p.etiquetas))
       and p.creado_en < now() - interval '2 hours'
   ),
   lineas as (

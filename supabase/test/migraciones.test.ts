@@ -694,7 +694,7 @@ describe('migraciones de Supabase', () => {
         [id, hace(h), String(pedido), JSON.stringify([{ articulo, descripcion: 'Blusa (Negro / S)', cantidad: 1 }])]);
       // Antes de la conexión (no cuenta), con orden y artículo 26, con orden y artículo 1059 (cambio), sin orden, cancelado, muy reciente.
       await db.query(`select public.shopify_upsert_pedidos('TIENDA_ING', 'ZENIT', $1::jsonb)`, [JSON.stringify([
-        ped(9000, 300), ped(9001, 200), ped(9002, 30), ped(9003, 20), ped(9004, 20, { cancelled_at: hace(19) }), ped(9005, 1)])]);
+        ped(9000, 300), ped(9001, 200), ped(9002, 30), ped(9003, 20), ped(9004, 20, { cancelled_at: hace(19) }), ped(9005, 1), ped(9006, 20, { tags: 'releasit_cod_form, no-effi' })])]);
       await orden(9101, 9001, 200, 26);
       await orden(9102, 9002, 30, 1059);
       type T = { sin_orden: { pedido: string }[]; cambios_vinculo: { articulo_antes: string; articulo_ahora: string }[]; resumen: { marca: string; sin_orden: number }[] };
