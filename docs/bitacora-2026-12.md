@@ -145,3 +145,13 @@
 **Resultado (verificado):** Effi recargado desde el 30 mar (4.301 órdenes hasta junio = Effi). Zenit está conectada a esta cuenta desde el 9 abr y Noara desde el 21 jun: lo anterior no cuenta como pérdida. Ninguna orden de Effi queda sin su pedido en Shopify. Hay 49 pedidos contraentrega de Zenit sin orden en Effi; 28 son la prueba de demanda de Blusa Portofino (19–22 sep, sin producto vinculado). Noara: 0. Cuadre de artículos: tallas en pares a propósito (Vera y Zoe SM/LXL) y tres vínculos errados: Vera N Gris Claro M → LXL y Vera N Guayaba XL → XXL (los corrige el equipo en Effi), y Blusa Serena S descontando del artículo M hasta el 10 dic.
 
 **Torre:** `20261217100000_torre_shopify.sql` aplicada (PR 14). `torre_shopify(cuenta, días)` muestra pedidos vivos sin orden en Effi (salen al crearse la orden, al cancelarlos o con la etiqueta `no-effi` en Shopify) y variantes que cambiaron de artículo. Verificado con la sesión del dueño: 49 sin orden y 6 cambios de vínculo (Serena S el 10–11 dic, Alessia L-XL el 15 dic).
+
+## 17 dic — Seguridad: Next.js 16.4.3 → 16.4.6
+
+**Estado: aplicada en producción** con aprobación de Cristian: merge del PR #16 (Vercel desplegó `main`). Solo `package.json` y `pnpm-lock.yaml`, sin cambios funcionales.
+
+**Por qué:** `pnpm audit` marcaba 7 avisos moderados de Next (vulnerables ≤ 16.4.4, corregidos en ≥ 16.4.5): caché de `use cache` cruzada entre usuarios o parámetros, bypass del rechazo de SVG en la optimización de imágenes, cookies HttpOnly expuestas en rutas Edge, inyección de respuestas y envenenamiento de shells de fallback. Se eligió 16.4.6, el último parche de la misma línea (publicado el 9 nov).
+
+**Verificación:** `pnpm check` 125/125 y `next build` local; preview y producción en estado READY, `/login` responde 200 y `/torre` sin sesión redirige a `/login`; sin errores de runtime en Vercel tras el despliegue.
+
+**Pendiente (fuera de este bloque):** `pnpm audit` aún marca `vite` crítico vía `vitest` (solo servidor de desarrollo local, no llega a producción) y `semver` moderado vía `sharp` (solo en build).
