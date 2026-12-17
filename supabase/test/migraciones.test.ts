@@ -680,6 +680,30 @@ describe('migraciones de Supabase', () => {
       expect(cron.rows[0]!.schedule).toBe('0 9 * * *');
       await db.query(`select public.shopify_upsert_pedidos('TIENDA_SHOP', 'KORA', $1::jsonb)`, [JSON.stringify([{ id: 5201, line_items: [] }])]);
     });
+
+    it('torre: pedido de Shopify sin orden en Effi y variante que cambia de artículo', async () => {
+      const dueno = '00000000-0000-0000-0000-000000000001';
+      const hace = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
+      const ped = (id: number, h: number, extra: Record<string, unknown> = {}) => ({
+        id, name: `#${id}`, created_at: hace(h), updated_at: hace(h), cancelled_at: null, test: false, total_price: '100000.00',
+        payment_gateway_names: ['Cash on Delivery (COD)'],
+        line_items: [{ variant_id: 9, product_id: 1, title: 'Blusa', variant_title: 'Negro / S', quantity: 1, price: '100000.00' }], ...extra });
+      const orden = (id: number, pedido: number, h: number, articulo: number) => db.query(
+        `insert into public.effi_ordenes (cuenta, empresa, sucursal, id, fecha_trans, ecommerce, nombre_ecommerce, id_venta_ecommerce, vigente, detalles)
+         values ('TIENDA_ING', 555, 1, $1, $2, 3, 'ZENIT', $3, true, $4::jsonb)`,
+        [id, hace(h), String(pedido), JSON.stringify([{ articulo, descripcion: 'Blusa (Negro / S)', cantidad: 1 }])]);
+      // Antes de la conexión (no cuenta), con orden y artículo 26, con orden y artículo 1059 (cambio), sin orden, cancelado, muy reciente.
+      await db.query(`select public.shopify_upsert_pedidos('TIENDA_ING', 'ZENIT', $1::jsonb)`, [JSON.stringify([
+        ped(9000, 300), ped(9001, 200), ped(9002, 30), ped(9003, 20), ped(9004, 20, { cancelled_at: hace(19) }), ped(9005, 1), ped(9006, 20, { tags: 'releasit_cod_form, no-effi' })])]);
+      await orden(9101, 9001, 200, 26);
+      await orden(9102, 9002, 30, 1059);
+      type T = { sin_orden: { pedido: string }[]; cambios_vinculo: { articulo_antes: string; articulo_ahora: string }[]; resumen: { marca: string; sin_orden: number }[] };
+      const t = await como(dueno, async () => (await db.query<{ t: T }>(`select public.torre_shopify('TIENDA_ING', 30) t`)).rows[0]!.t);
+      expect(t.sin_orden.map((x) => x.pedido)).toEqual(['#9003']);
+      expect(t.cambios_vinculo).toMatchObject([{ articulo_antes: '26', articulo_ahora: '1059' }]);
+      expect(t.resumen).toMatchObject([{ marca: 'ZENIT', sin_orden: 1 }]);
+      expect(await como(null, async () => (await db.query<{ t: T | null }>(`select public.torre_shopify('TIENDA_ING', 30) t`)).rows[0]!.t)).toBeNull();
+    });
   });
 
   describe('script conectar-cuenta-effi.sql', () => {
