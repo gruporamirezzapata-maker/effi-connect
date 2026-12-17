@@ -51,6 +51,14 @@ returns table (marca text, canal text) language sql stable security definer set 
 $$;
 revoke all on function public.app_publicidad_regla(text, text, text) from public, anon;
 
+-- Pauta inicial (Mano, 17 dic): la tienda Zenit pauta en las cuentas "Noara", "Kora Contraentrega 1" y "Zenit 2"
+-- (suspendida en abril); Noara solo en "Cuenta Noara 2". El canal (tienda o WhatsApp) se agrega por campaña.
+insert into public.app_publicidad_reglas (cuenta, prioridad, cuenta_ads_patron, marca)
+select a.slug, x.prioridad, x.patron, x.marca
+from public.effi_accounts a
+cross join (values (10, '^Cuenta Noara 2$', 'Noara'), (20, '^Noara$', 'Zenit'), (20, '^Kora Contraentrega', 'Zenit'), (20, '^Zenit', 'Zenit')) as x (prioridad, patron, marca)
+where a.slug = 'GRUPO_RZ_CO';
+
 -- ---------------------------------------------------------------- gastos
 create table public.app_gastos_categorias (
   codigo text primary key,
@@ -100,6 +108,9 @@ create table public.app_gastos (
   origen text not null check (origen in ('manual', 'extracto')),
   ref text,                         -- huella de la línea del extracto (para no cargarla dos veces)
   gasto_fijo bigint references public.app_gastos_fijos (id) on delete set null,
+  medio text,                       -- cuenta o tarjeta de donde salió (el extracto de cada cuenta se importa por separado)
+  tercero text,                     -- a quién se le pagó o quién consignó (lo escribe el dueño)
+  nota text,                        -- qué es el movimiento (lo escribe el dueño)
   creado_en timestamptz not null default now(),
   unique (cuenta, ref)
 );

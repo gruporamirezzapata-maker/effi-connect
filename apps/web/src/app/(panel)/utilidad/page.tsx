@@ -21,7 +21,7 @@ export default async function UtilidadPage({ searchParams }: PageProps<"/utilida
     supabase.from("app_gastos_fijos").select("id, concepto, categoria, monto_mensual, marca, desde, hasta").eq("cuenta", cuenta).order("desde"),
     supabase.from("app_gastos_reglas").select("id, prioridad, patron, categoria, concepto, gasto_fijo").eq("cuenta", cuenta).order("prioridad"),
     supabase.from("app_publicidad_reglas").select("id, prioridad, cuenta_ads_patron, campana_patron, marca, canal").eq("cuenta", cuenta).order("prioridad"),
-    supabase.from("app_gastos").select("id, fecha, categoria, concepto, monto, marca, origen, gasto_fijo")
+    supabase.from("app_gastos").select("id, fecha, categoria, concepto, monto, marca, origen, gasto_fijo, medio, tercero, nota")
       .eq("cuenta", cuenta).gte("fecha", f.desde).lte("fecha", f.hasta).order("fecha", { ascending: false }).limit(2000),
   ]);
   const gastos: DatosGastos = {

@@ -10,7 +10,7 @@ type Categoria = { codigo: string; nombre: string; resta: boolean; orden: number
 type Fijo = { id: number; concepto: string; categoria: string; monto_mensual: number; marca: string | null; desde: string; hasta: string | null };
 type Regla = { id: number; prioridad: number; patron: string; categoria: string; concepto: string | null; gasto_fijo: number | null };
 type ReglaPauta = { id: number; prioridad: number; cuenta_ads_patron: string | null; campana_patron: string | null; marca: string; canal: string | null };
-type Movimiento = { id: number; fecha: string; categoria: string; concepto: string; monto: number; marca: string | null; origen: string; gasto_fijo: number | null };
+type Movimiento = { id: number; fecha: string; categoria: string; concepto: string; monto: number; marca: string | null; origen: string; gasto_fijo: number | null; medio: string | null; tercero: string | null; nota: string | null };
 export type DatosGastos = { categorias: Categoria[]; fijos: Fijo[]; reglas: Regla[]; reglasPauta: ReglaPauta[]; movimientos: Movimiento[] };
 
 const input = "rounded-lg border border-line bg-transparent px-2 py-1 text-sm";
@@ -52,6 +52,7 @@ export function GastosEditor({ cuenta, datos, esDueno }: { cuenta: string; datos
   const $ = (v: unknown) => dinero(v, cuenta);
   const nombreCat = (c: string) => datos.categorias.find((x) => x.codigo === c)?.nombre ?? c;
 
+  const nulo = (s: string) => (s.trim() === "" ? null : s.trim());
   const correr = (fn: () => PromiseLike<{ error: { message: string } | null }>) => start(async () => {
     setError(null);
     const { error } = await fn();
@@ -61,6 +62,7 @@ export function GastosEditor({ cuenta, datos, esDueno }: { cuenta: string; datos
 
   // ---- importar extracto (pegar desde Excel: FECHA, IDENTIFICADOR, DESCRIPCION, VALOR[, SALDO])
   const [pegado, setPegado] = useState("");
+  const [medio, setMedio] = useState("Bold");
   const filas = useMemo(() => pegado.split(/\r?\n/).map((l) => l.split("\t")).flatMap((c) => {
     if (c.length < 4) return [];
     const fecha = leerFecha(c[0]); const valor = leerValor(c[3]);
@@ -75,7 +77,7 @@ export function GastosEditor({ cuenta, datos, esDueno }: { cuenta: string; datos
   const importar = () => correr(async () => {
     const rows = await Promise.all(filas.map(async (f) => ({
       cuenta, fecha: f.fecha, categoria: f.categoria, concepto: f.concepto.slice(0, 200), monto: -f.valor, origen: "extracto",
-      gasto_fijo: f.gasto_fijo, ref: await huella(`${f.fecha}|${f.identificador}|${f.descripcion}|${f.valor}`),
+      gasto_fijo: f.gasto_fijo, medio: nulo(medio), ref: await huella(`${medio}|${f.fecha}|${f.identificador}|${f.descripcion}|${f.valor}`),
     })));
     const r = await supabase.from("app_gastos").upsert(rows, { onConflict: "cuenta,ref", ignoreDuplicates: true });
     if (!r.error) setPegado("");
@@ -92,7 +94,6 @@ export function GastosEditor({ cuenta, datos, esDueno }: { cuenta: string; datos
   const [fijo, setFijo] = useState({ concepto: "", categoria: "operacion", monto_mensual: "", marca: "", desde: `${hoy.slice(0, 8)}01` });
   const [regla, setRegla] = useState({ patron: "", categoria: "sin_clasificar", concepto: "", prioridad: "100", gasto_fijo: "" });
   const [rp, setRp] = useState({ cuenta_ads_patron: "", campana_patron: "", marca: "", canal: "", prioridad: "100" });
-  const nulo = (s: string) => (s.trim() === "" ? null : s.trim());
 
   const selectCat = (valor: string, onChange: (v: string) => void, soloResta = false) => (
     <select value={valor} onChange={(e) => onChange(e.target.value)} className={input} disabled={!esDueno}>
@@ -107,7 +108,8 @@ export function GastosEditor({ cuenta, datos, esDueno }: { cuenta: string; datos
       {error && <p className="text-sm text-red">{error}</p>}
 
       {esDueno && (
-        <Panel titulo="Importar extracto" detalle="Abre el xlsx del banco, selecciona las filas (FECHA, IDENTIFICADOR, DESCRIPCION, VALOR) y pégalas aquí. Se clasifican con las reglas; lo que no coincide queda “Sin clasificar”. Una línea ya importada no se repite.">
+        <Panel titulo="Importar extracto" detalle="Escribe de qué cuenta o tarjeta es, abre el xlsx del banco, selecciona las filas (FECHA, IDENTIFICADOR, DESCRIPCION, VALOR) y pégalas aquí. Se clasifican con las reglas; lo que no coincide queda “Sin clasificar”. Una línea ya importada no se repite.">
+          <input value={medio} onChange={(e) => setMedio(e.target.value)} placeholder="Cuenta o tarjeta (ej.: Bold)" className={`${input} w-56 mb-2`} />
           <textarea value={pegado} onChange={(e) => setPegado(e.target.value)} rows={4} placeholder="Pega aquí las filas copiadas del Excel"
             className={`${input} w-full font-mono text-xs`} />
           {filas.length > 0 && (
@@ -131,7 +133,7 @@ export function GastosEditor({ cuenta, datos, esDueno }: { cuenta: string; datos
         accion={<label className="text-xs text-muted flex items-center gap-1"><input type="checkbox" checked={soloSin} onChange={(e) => setSoloSin(e.target.checked)} /> Solo sin clasificar</label>}>
         {movs.length === 0 ? <Vacio>Sin movimientos en el periodo.</Vacio> : (
           <TablaScroll>
-            <thead><tr><th>Fecha</th><th>Concepto</th><th>Categoría</th><th className="text-right">Monto</th><th>Origen</th><th /></tr></thead>
+            <thead><tr><th>Fecha</th><th>Concepto</th><th>Categoría</th><th className="text-right">Monto</th><th>A quién / de quién</th><th>Qué es</th><th>Cuenta</th><th /></tr></thead>
             <tbody>
               {movs.map((m) => (
                 <tr key={m.id}>
@@ -139,7 +141,11 @@ export function GastosEditor({ cuenta, datos, esDueno }: { cuenta: string; datos
                   <td className="text-xs">{m.concepto}{m.gasto_fijo ? <span className="text-muted"> · pago de fijo</span> : null}</td>
                   <td>{selectCat(m.categoria, (v) => correr(() => supabase.from("app_gastos").update({ categoria: v }).eq("id", m.id)))}</td>
                   <td className="num text-right">{$(m.monto)}</td>
-                  <td className="text-muted text-xs">{m.origen}</td>
+                  <td>{esDueno ? <input defaultValue={m.tercero ?? ""} placeholder="Persona o empresa" className={`${input} w-40`}
+                    onBlur={(e) => { const v = nulo(e.target.value); if (v !== m.tercero) correr(() => supabase.from("app_gastos").update({ tercero: v }).eq("id", m.id)); }} /> : m.tercero ?? "—"}</td>
+                  <td>{esDueno ? <input defaultValue={m.nota ?? ""} placeholder="Servicio, compra, venta…" className={`${input} w-52`}
+                    onBlur={(e) => { const v = nulo(e.target.value); if (v !== m.nota) correr(() => supabase.from("app_gastos").update({ nota: v }).eq("id", m.id)); }} /> : m.nota ?? "—"}</td>
+                  <td className="text-muted text-xs">{m.medio ?? m.origen}</td>
                   <td>{esDueno && <button type="button" className="text-xs text-red" disabled={pendiente}
                     onClick={() => correr(() => supabase.from("app_gastos").delete().eq("id", m.id))}>Quitar</button>}</td>
                 </tr>
