@@ -441,7 +441,6 @@ returns jsonb language sql stable security definer set search_path = '' set time
   from r;
 $$;
 
--- La tabla mensual quedó sin uso (estaba vacía).
-drop table public.app_gastos_mensuales;
+-- app_gastos_mensuales queda sin uso (vacía); se elimina en una migración aparte con confirmación.
 
 insert into supabase_migrations.schema_migrations (version, name) values ('20261217100000', 'resultados_y_gastos') on conflict do nothing;
