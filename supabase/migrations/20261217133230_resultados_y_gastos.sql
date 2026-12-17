@@ -1,4 +1,6 @@
 -- Etapa 5: resultados por marca, canal y forma de pago, y P&L en tiempo real con gastos.
+-- Versión 20261217133230: así quedó registrada en Supabase (el segundo tramo, kpi_utilidad, como 20261217154110). Se renombró
+-- porque chocaba con 20261217100000_torre_shopify.
 --
 -- 1. Marca y canal salen de la tienda de Effi (ecommerce de la remisión), no del nombre de la cuenta de Meta.
 -- 2. La pauta se asigna a marca y canal por reglas sobre el nombre de la campaña (las cuentas de Meta mezclan marcas).
@@ -443,4 +445,4 @@ $$;
 
 -- app_gastos_mensuales queda sin uso (vacía); se elimina en una migración aparte con confirmación.
 
-insert into supabase_migrations.schema_migrations (version, name) values ('20261217100000', 'resultados_y_gastos') on conflict do nothing;
+insert into supabase_migrations.schema_migrations (version, name) values ('20261217133230', 'resultados_y_gastos') on conflict do nothing;
