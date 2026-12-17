@@ -155,3 +155,15 @@
 **Verificación:** `pnpm check` 125/125 y `next build` local; preview y producción en estado READY, `/login` responde 200 y `/torre` sin sesión redirige a `/login`; sin errores de runtime en Vercel tras el despliegue.
 
 **Pendiente (fuera de este bloque):** `pnpm audit` aún marca `vite` crítico vía `vitest` (solo servidor de desarrollo local, no llega a producción) y `semver` moderado vía `sharp` (solo en build).
+
+## 17 dic — Etapa 5: resultados por marca y P&L con gastos
+
+**Estado: aplicada en producción** con aprobación de Cristian: migración `20261217133230_resultados_y_gastos.sql` (registrada en dos tramos, 20261217133230 y 20261217154110; renombrada porque chocaba con `20261217100000_torre_shopify`) y merge del PR #13.
+
+**Qué quedó:** marca y canal por tienda de Effi (`app_ecommerce_marca`), pauta asignada a marca por reglas sobre la cuenta y la campaña de Meta (`app_publicidad_reglas`; la tienda Zenit pauta en tres cuentas con otros nombres), gastos con categorías que restan o no (`app_gastos`, `app_gastos_fijos` causados por día, `app_gastos_reglas` para clasificar el extracto), `kpi_resultados` y `kpi_utilidad` con el mismo contrato leyendo los gastos nuevos. `/utilidad` pasa a "vivo", solo dueño y socios: resumen, tabla por marca con ROAS, marca × canal × forma de pago, pauta y gastos por categoría, y registro (pegar el extracto desde Excel, a quién se pagó y qué es cada movimiento, fijos y reglas). El detalle de los extractos y los nombres de terceros viven solo en la base.
+
+**No restan en el P&L (evitan doble conteo):** cobros de Meta en el banco (la pauta sale del reporte de Meta), compra de mercancía e insumos (ya en el costo de la remisión), retiros del wallet y recargas de Effi, liquidaciones de pasarelas, retiros de socios, retención en la fuente y desembolsos de crédito.
+
+**Verificación (noviembre, con la sesión del dueño):** venta 223,14 M; costo de mercancía 79,08 M (= etapa 1); pauta 59,54 M, toda asignada (Zenit 45,32 M, Noara 14,22 M); utilidad neta antes de gastos 41,11 M (= valor previo). `pnpm check` 127/127 y `next build`.
+
+**Pendiente:** `app_gastos_mensuales` quedó sin uso; su borrado va en una migración aparte con confirmación. Gastos: cargar los extractos y clasificar los envíos por Llaves (el extracto no trae el destinatario). Convenio 50-50 de Alessia y Aurora: causarlo por día con la fórmula de las liquidaciones (hoy entra como gasto cuando se paga el corte).
