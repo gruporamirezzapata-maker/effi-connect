@@ -21,6 +21,13 @@ export function leerFiltros(sp: SP): Filtros {
   return { cuentas: [c], desde, hasta: hasta < desde ? desde : hasta };
 }
 
+// Pantallas que juntan cuentas (varios): las pedidas en ?c= que el usuario puede ver, o todas si no pidió ninguna válida.
+export function cuentasElegidas(c: string | string[] | undefined, visibles: string[]): string[] {
+  const pedidas = typeof c === "string" ? c.split(",") : [];
+  const validas = visibles.filter((v) => pedidas.includes(v));
+  return validas.length ? validas : visibles;
+}
+
 export const rpcArgs = (f: Filtros) => ({ p_cuentas: f.cuentas, p_desde: f.desde, p_hasta: f.hasta });
 
 // Fechas "YYYY-MM-DD" operadas a mediodía UTC para no saltar de día por zona horaria.

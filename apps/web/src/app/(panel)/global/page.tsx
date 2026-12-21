@@ -5,7 +5,7 @@ import { Encabezado } from "@/components/encabezado";
 import { GlobalVista, type DatosGlobal, type FilaMes } from "@/components/global-vista";
 
 // 🌎 Global: todos los países (o los que elijas) juntos para el mismo calendario.
-// Es la única pantalla que suma países: las cantidades se suman tal cual y los montos tras pasarlos a una moneda.
+// Suma países de distinta moneda: las cantidades se suman tal cual y los montos tras pasarlos a una moneda.
 export default async function GlobalPage({ searchParams }: PageProps<"/global">) {
   await exigirModulo("global");
   const sp = await searchParams;
