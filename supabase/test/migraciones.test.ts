@@ -824,6 +824,27 @@ describe('migraciones de Supabase', () => {
     });
   });
 
+  describe('effi_activar_cuenta', () => {
+    it('exige una API key propia y encola toda la historia con las guías primero', async () => {
+      await db.exec(`
+        insert into public.effi_accounts (slug, nombre, tipo, pais, divisa, activa) values
+          ('ACT_UNO_CO', 'Uno', 'tienda', 'CO', 'COP', true), ('ACT_DOS_CO', 'Dos', 'tienda', 'CO', 'COP', false);
+        select public.effi_set_api_key('ACT_UNO_CO', 'clave-de-prueba-uno-0123456789');
+      `);
+      const activar = () => db.exec(`select public.effi_activar_cuenta('ACT_DOS_CO')`);
+      await expect(activar()).rejects.toThrow(/Falta la API key/);
+      await db.exec(`select public.effi_set_api_key('ACT_DOS_CO', 'clave-de-prueba-uno-0123456789')`);
+      await expect(activar()).rejects.toThrow(/misma de otra cuenta/);
+      await db.exec(`select public.effi_set_api_key('ACT_DOS_CO', 'clave-de-prueba-dos-0123456789')`);
+      await activar();
+      await activar(); // repetirla no duplica la carga
+      const r = await db.query<Record<string, unknown>>(`
+        select (select activa from public.effi_accounts where slug = 'ACT_DOS_CO') activa,
+               (select string_agg(recurso, ',' order by id) from public.effi_sync_jobs where cuenta = 'ACT_DOS_CO') jobs`);
+      expect(r.rows[0]).toEqual({ activa: true, jobs: 'guias,ordenes,remisiones,wallet,novedades_2,novedades_1,hist' });
+    });
+  });
+
   describe('effi_renombrar_cuenta', () => {
     it('mueve guías, historial, sync y la API key al nombre nuevo y borra el viejo', async () => {
       await db.exec(`
