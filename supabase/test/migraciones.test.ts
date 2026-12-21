@@ -845,6 +845,48 @@ describe('migraciones de Supabase', () => {
     });
   });
 
+  describe('dos tiendas en el mismo país', () => {
+    it('la cuenta de Meta asignada va solo a su tienda; las demás siguen por país', async () => {
+      await db.exec(`
+        update public.effi_accounts set recibe_meta = false where pais = 'CO';
+        insert into public.effi_accounts (slug, nombre, tipo, pais, divisa, recibe_meta) values
+          ('PAU_UNO_CO', 'Uno', 'tienda', 'CO', 'COP', true), ('PAU_DOS_CO', 'Dos', 'tienda', 'CO', 'COP', false);
+        insert into public.meta_cuentas_ads (id, nombre, cuenta) values ('901', 'Ads Dos', 'PAU_DOS_CO');
+      `);
+      const filas = [
+        { pais: 'CO', fecha: '2026-12-01', cuenta_ads: 'Ads Uno', campana: 'a', monto_cop: 100 },
+        { pais: 'CO', fecha: '2026-12-01', cuenta_ads: 'Ads Dos', campana: 'b', monto_cop: 40 },
+        { pais: 'EC', fecha: '2026-12-01', cuenta_ads: 'Ads Dos', campana: 'b', monto_cop: 2 },
+      ];
+      const r = await db.query<{ r: Record<string, unknown> }>(
+        `select public.meta_guardar($1::jsonb, array['Ads Uno', 'Ads Dos'], '2026-12-01', '2026-12-01') r`, [JSON.stringify(filas)]);
+      expect(r.rows[0]!.r).toEqual({ filas: 3, omitidas: 0, por_tienda: { PAU_UNO_CO: 100, PAU_DOS_CO: 42 } });
+    });
+
+    it('una carga larga pendiente no frena la relectura de las demás ni se duplica', async () => {
+      await db.exec(`
+        update public.effi_accounts set activa = slug in ('PAU_UNO_CO', 'PAU_DOS_CO');
+        insert into public.effi_sync_jobs (cuenta, recurso, desde_utc, hasta_utc, avance_utc)
+        values ('PAU_DOS_CO', 'ordenes', now() - interval '60 days', now(), now() - interval '50 days');
+      `);
+      const encolar = async () => (await db.query<{ n: number }>(`select public.effi_sync_encolar('ordenes', now() - interval '7 days', now()) n`)).rows[0]!.n;
+      expect(await encolar()).toBe(1);
+      expect(await encolar()).toBe(0); // la de recién ya cubre el rango
+    });
+
+    it('la limpieza borra solo avisos procesados de más de 7 días', async () => {
+      await db.exec(`
+        insert into public.effi_webhook_events (cuenta, delivery_id, evento, payload, recibido_en, procesado_en) values
+          ('PAU_UNO_CO', 'viejo', 'e', '{}', now() - interval '9 days', now()),
+          ('PAU_UNO_CO', 'viejo-sin-procesar', 'e', '{}', now() - interval '9 days', null),
+          ('PAU_UNO_CO', 'nuevo', 'e', '{}', now(), now());
+        select public.limpiar_registros_tecnicos();
+      `);
+      const r = await db.query<{ d: string }>(`select string_agg(delivery_id, ',' order by delivery_id) d from public.effi_webhook_events where cuenta = 'PAU_UNO_CO'`);
+      expect(r.rows[0]!.d).toBe('nuevo,viejo-sin-procesar');
+    });
+  });
+
   describe('effi_renombrar_cuenta', () => {
     it('mueve guías, historial, sync y la API key al nombre nuevo y borra el viejo', async () => {
       await db.exec(`
