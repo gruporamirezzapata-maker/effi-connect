@@ -189,3 +189,13 @@
 **Verificación:** el dueño ve las dos cuentas y el socio solo la primera. `pnpm check` 129/129.
 
 **Pendiente:** cargar la historia y cuadrar un mes contra Effi, pauta por cuenta de Meta, Shopify de la nueva marca, y torre y utilidad sumando cuentas.
+
+## 21 dic — Segunda cuenta activa, pauta por cuenta de Meta y espacio de la base
+
+**Estado: aplicada en producción** con aprobación de Cristian: migración `20261221221515_pauta_por_cuenta_y_espacio.sql` (PR #22).
+
+**Qué cambió:** el gasto de una cuenta de Meta se puede asignar entero a una tienda (`meta_cuentas_ads.cuenta`); sin asignar sigue por país. Los socios no ven anuncios de cuentas asignadas a tiendas que no les corresponden. Las relecturas se encolan por cuenta. Limpieza diaria de avisos de webhook procesados (7 días) y de la bitácora de `pg_cron` (3 días).
+
+**Historia de la cuenta nueva:** desde el 1 de abril de 2026, no desde 2025: el plan gratis de Supabase permite 500 MB y la base iba en 356. `effi_activar_cuenta` encola desde enero de 2025: revisar el espacio antes de usarla con otra cuenta.
+
+**Pendiente:** terminar la carga y cuadrar un mes contra Effi, conectar la cuenta de Meta al token del panel, Shopify de la nueva marca, y torre y utilidad sumando cuentas.
