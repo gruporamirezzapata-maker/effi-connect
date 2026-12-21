@@ -177,3 +177,15 @@
 **Verificación:** el cálculo sobre las 108 guías del último corte del convenio da el recaudo y el costo del producto exactos, y los fletes con $26 de diferencia. Noviembre con la sesión del dueño: convenios 1,82 M, tarifa por guía 5,00 M (2.176 guías), utilidad neta 34,28 M (41,11 M − 6,82 M). `pnpm check` 128/128.
 
 **Supuestos:** la tarifa por guía corre desde el 30 mar (inicio de los datos) hasta el 14 dic; desde el 15 dic el operador cobra fee fijo. El corte se liquida por guía liquidada y aquí se causa por día de guía: los totales convergen, los periodos no coinciden uno a uno.
+
+## 21 dic — Segunda cuenta de Effi: activación preparada
+
+**Estado: migración aplicada en producción** con aprobación de Cristian: `20261221215450_activar_segunda_cuenta.sql` (PR #21). La cuenta quedó creada pero inactiva: falta su API key en el Vault.
+
+**Qué cambió:** `effi_activar_cuenta` encola también órdenes y remisiones desde enero de 2025, con las guías primero, y no activa si falta la key o si es la misma de otra cuenta.
+
+**Cuenta nueva:** en su propia sociedad (solo la ve el dueño) y con `recibe_meta = false`, porque el gasto de Meta se asigna por país y con dos tiendas en Colombia se contaría doble.
+
+**Verificación:** el dueño ve las dos cuentas y el socio solo la primera. `pnpm check` 129/129.
+
+**Pendiente:** cargar la historia y cuadrar un mes contra Effi, pauta por cuenta de Meta, Shopify de la nueva marca, y torre y utilidad sumando cuentas.
