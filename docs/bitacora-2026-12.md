@@ -202,7 +202,7 @@
 
 ## 21 dic — Utilidad suma las cuentas de Effi y torre por secciones
 
-**Estado: en revisión.** Solo web, sin migración.
+**Estado: aplicada en producción** el 23 dic con aprobación de Cristian (PR #23). Solo web, sin migración.
 
 **Para quién y qué decide:** el dueño ve en `/utilidad` cuánto deja el grupo completo y qué marca lo sostiene, sin sumar a mano dos cuentas. En `/torre`, qué atender primero en cada empresa. Está bien si la suma de las cuentas elegidas es igual a la de cada una por separado y si un socio sigue viendo solo la suya.
 
