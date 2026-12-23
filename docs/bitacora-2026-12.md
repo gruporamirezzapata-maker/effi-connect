@@ -199,3 +199,15 @@
 **Historia de la cuenta nueva:** desde el 1 de abril de 2026, no desde 2025: el plan gratis de Supabase permite 500 MB y la base iba en 356. `effi_activar_cuenta` encola desde enero de 2025: revisar el espacio antes de usarla con otra cuenta.
 
 **Pendiente:** terminar la carga y cuadrar un mes contra Effi, conectar la cuenta de Meta al token del panel, Shopify de la nueva marca, y torre y utilidad sumando cuentas.
+
+## 21 dic — Utilidad suma las cuentas de Effi y torre por secciones
+
+**Estado: aplicada en producción** el 23 dic con aprobación de Cristian (PR #23). Solo web, sin migración.
+
+**Para quién y qué decide:** el dueño ve en `/utilidad` cuánto deja el grupo completo y qué marca lo sostiene, sin sumar a mano dos cuentas. En `/torre`, qué atender primero en cada empresa. Está bien si la suma de las cuentas elegidas es igual a la de cada una por separado y si un socio sigue viendo solo la suya.
+
+**Qué cambió:** las dos pantallas abren con todas las cuentas que el usuario puede ver y dejan elegir cuáles. Utilidad suma solo cuentas de la misma moneda; si una falla, no muestra una suma incompleta. "Sin marca" se separa por cuenta. Los gastos y reglas se editan con una sola cuenta elegida. La torre va en una sección por cuenta, y si no hay Shopify conectado lo dice en vez de mostrar pérdida cero.
+
+**Datos:** marcas por tienda de la cuenta nueva cargadas en `app_ecommerce_marca`. Se releen sus estados de guía desde abril.
+
+**Verificación:** `pnpm check` 135/135.
