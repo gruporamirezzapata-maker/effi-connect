@@ -211,3 +211,15 @@
 **Datos:** marcas por tienda de la cuenta nueva cargadas en `app_ecommerce_marca`. Se releen sus estados de guía desde abril.
 
 **Verificación:** `pnpm check` 135/135.
+
+## 26 dic — Gasto histórico de cuentas de Meta deshabilitadas
+
+**Estado: datos cargados en producción.** Sin migración ni cambio de código.
+
+**Qué cambió:** se cargó con `meta_guardar` el gasto por campaña y día de dos cuentas publicitarias deshabilitadas y de una activa que el token del panel todavía no ve. Se agregó la regla de marca de la segunda cuenta. El token no lee esas cuentas; se leyeron con el conector de Meta usando `time_range`.
+
+**Verificación:** cada campaña cuadra con su total en Meta, cada mes con el total de la cuenta, y `kpi_resultados` devuelve la pauta con su marca.
+
+**Límites:** el explorador de Publicidad no muestra esos anuncios, porque se cargó por campaña y no por anuncio. En la primera cuenta, las guías y el wallet empiezan el 30 de agosto: la utilidad de abril a agosto no es confiable.
+
+**Pendiente:** dar acceso al token a la cuenta activa, cargar guías y wallet de abril a agosto, y la pauta de abril a junio de las otras cuentas.
