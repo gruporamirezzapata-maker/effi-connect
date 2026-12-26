@@ -220,6 +220,16 @@
 
 **Verificación:** cada campaña cuadra con su total en Meta, cada mes con el total de la cuenta, y `kpi_resultados` devuelve la pauta con su marca.
 
-**Límites:** el explorador de Publicidad no muestra esos anuncios, porque se cargó por campaña y no por anuncio. En la primera cuenta, las guías y el wallet empiezan el 30 de agosto: la utilidad de abril a agosto no es confiable.
+**Límites:** el explorador de Publicidad no muestra esos anuncios, porque se cargó por campaña y no por anuncio.
 
-**Pendiente:** dar acceso al token a la cuenta activa, cargar guías y wallet de abril a agosto, y la pauta de abril a junio de las otras cuentas.
+## 26 dic — Historia de abril a agosto completa en la primera cuenta
+
+**Estado: datos cargados en producción.** Sin migración ni cambio de código.
+
+**Qué cambió:** se encolaron en `effi_sync_jobs` guías, wallet e historial de estados de abril a agosto, y se corrió `meta-gasto` para abril, mayo y junio. La cuenta publicitaria activa de la segunda cuenta ya la ve el token y se actualiza cada hora.
+
+**Verificación:** las guías vigentes de los cinco meses son iguales a las de Effi; entregadas y devoluciones difieren en pocas guías. La venta de septiembre a noviembre no cambió, ni las alertas de la torre.
+
+**Falla encontrada:** después de la carga, `kpi_resultados` de diciembre pasó de 8 s (el límite de la web) por estadísticas desactualizadas. Se corrigió con `ANALYZE`; hoy responde en menos de 1 s por mes. Después de cada carga histórica hay que correr `ANALYZE` en las tablas de Effi, `app_convenios` y `effi_mv_guia_wallet`.
+
+**Pendiente:** decidir si entra una cuenta publicitaria marcada `excluir` cuya marca sí vende en este Effi: sin ella, la utilidad de abril a julio sale inflada.
