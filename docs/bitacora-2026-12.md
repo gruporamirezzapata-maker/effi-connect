@@ -211,3 +211,39 @@
 **Datos:** marcas por tienda de la cuenta nueva cargadas en `app_ecommerce_marca`. Se releen sus estados de guía desde abril.
 
 **Verificación:** `pnpm check` 135/135.
+
+## 26 dic — Gasto histórico de cuentas de Meta deshabilitadas
+
+**Estado: datos cargados en producción.** Sin migración ni cambio de código.
+
+**Qué cambió:** se cargó con `meta_guardar` el gasto por campaña y día de dos cuentas publicitarias deshabilitadas y de una activa que el token del panel todavía no ve. Se agregó la regla de marca de la segunda cuenta. El token no lee esas cuentas; se leyeron con el conector de Meta usando `time_range`.
+
+**Verificación:** cada campaña cuadra con su total en Meta, cada mes con el total de la cuenta, y `kpi_resultados` devuelve la pauta con su marca.
+
+**Límites:** el explorador de Publicidad no muestra esos anuncios, porque se cargó por campaña y no por anuncio.
+
+## 26 dic — Historia de abril a agosto completa en la primera cuenta
+
+**Estado: datos cargados en producción.** Sin migración ni cambio de código.
+
+**Qué cambió:** se encolaron en `effi_sync_jobs` guías, wallet e historial de estados de abril a agosto, y se corrió `meta-gasto` para abril, mayo y junio. La cuenta publicitaria activa de la segunda cuenta ya la ve el token y se actualiza cada hora.
+
+**Verificación:** las guías vigentes de los cinco meses son iguales a las de Effi; entregadas y devoluciones difieren en pocas guías. La venta de septiembre a noviembre no cambió, ni las alertas de la torre.
+
+**Falla encontrada:** después de la carga, `kpi_resultados` de diciembre pasó de 8 s (el límite de la web) por estadísticas desactualizadas. Se corrigió con `ANALYZE`; hoy responde en menos de 1 s por mes. Después de cada carga histórica hay que correr `ANALYZE` en las tablas de Effi, `app_convenios` y `effi_mv_guia_wallet`.
+
+## 27 dic — Entra una cuenta publicitaria que estaba excluida
+
+**Estado: datos cargados en producción.** Sin migración ni cambio de código. Aprobado por el dueño.
+
+**Qué cambió:** se quitó la marca `excluir` a una cuenta publicitaria cuya marca sí vendió en este Effi, se corrió `meta-gasto` de abril a septiembre y se agregó su regla de marca. La tienda de esa marca está desactivada: sus ventas quedan solo por Effi, sin cuadre contra Shopify.
+
+**Verificación:** cada mes cuadra con el total de Meta, con diferencias de centenas de pesos por gasto sin país, y la utilidad baja exactamente en ese gasto.
+
+## 27 dic — Costo definido por el dueño en Utilidad
+
+**Estado: en revisión.** Migración `20261227183000` sin aplicar.
+
+**Qué cambia:** `kpi_resultados` puede usar un costo por artículo (`app_costos_articulo`) en vez del costo promedio de Effi, que en la segunda cuenta no refleja lo que costó la mercancía. La cuenta sin lista no cambia. Misma firma: la web no se toca.
+
+**Límites:** las remisiones creadas sin orden no traen artículos y siguen con el costo de Effi. Las demás pantallas que muestran costo también usan el de Effi.

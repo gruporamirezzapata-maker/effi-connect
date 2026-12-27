@@ -436,6 +436,29 @@ describe('migraciones de Supabase', () => {
         delete from public.effi_remisiones where cuenta = 'T_MOD';`);
     });
 
+    it('costo definido por artículo: reemplaza el de Effi solo en las órdenes que traen un artículo de la lista', async () => {
+      await db.exec(`
+        select public.effi_upsert_remisiones('T_MOD', 3, (select jsonb_agg(jsonb_build_object(
+          'id', x.id, 'sucursal', '1', 'fecha_trans', to_char(now() at time zone 'UTC', 'YYYY-MM-DD HH24:MI:SS'), 'total', '100000.0000', 'devolucion', x.dev,
+          'p_costo_promedio_empresa', '7000.0000', 'vigente', '1',
+          'lista_formas_pago', jsonb_build_array(jsonb_build_object('t_forma_pago', '1', 'tipo_forma_pago', 'Contado', 'valor', '100000.00'))))
+          from (values ('80', '50000'), ('81', '0')) x(id, dev)));
+        insert into public.effi_ordenes (cuenta, empresa, sucursal, id, fecha_trans, vigente, sucursal_remision_v, id_remision_v, detalles) values
+          ('T_MOD', 3, 1, 800, now(), false, 1, 80, '[{"articulo": 11, "cantidad": 2, "costo": 3000}, {"articulo": 12, "cantidad": 1, "costo": 1000}]'),
+          ('T_MOD', 3, 1, 801, now(), false, 1, 81, '[{"articulo": 12, "cantidad": 7, "costo": 9999}]');
+      `);
+      const costo = (u: string) => como(u, async () => (await db.query<{ r: { ventas: { costo: string }[] } }>(
+        `select public.kpi_resultados('T_MOD', '${hoy}', '${hoy}') as r`)).rows[0]!.r.ventas.reduce((a, v) => a + Number(v.costo), 0));
+      const antes = await costo(dueno);
+      await como(dueno, () => db.exec(`insert into public.app_costos_articulo (cuenta, articulo, costo) values ('T_MOD', 11, 20000)`));
+      // Remisión 80: de 7.000 a 2 × 20.000 + 1.000 = 41.000, a la mitad por la devolución. La 81 no trae artículos de la lista.
+      expect((await costo(dueno)) - antes).toBeCloseTo((41000 - 7000) / 2, 2);
+      expect(await como(conResumen, async () => (await db.query('select 1 from public.app_costos_articulo')).rows)).toEqual([]);
+      await db.exec(`
+        delete from public.app_costos_articulo where cuenta = 'T_MOD';
+        delete from public.effi_ordenes where cuenta = 'T_MOD' and id in (800, 801); delete from public.effi_remisiones where cuenta = 'T_MOD';`);
+    });
+
     it('convenio 50-50: la parte del aliado y su alistamiento se causan por día de guía; la tarifa por guía también', async () => {
       // Guía con recaudo 100.000, flete 15.000 y costo 24.000 en el wallet; su orden trae el producto del convenio.
       await db.exec(`
