@@ -266,7 +266,7 @@
 
 ## 27 dic — Conectar otra tienda de Shopify sin tocar el código
 
-**Estado: en revisión.** Migración `20261227200000` y Edge Function `shopify-sync` sin aplicar.
+**Estado: aplicado y en producción** (PR #27). Migración `20261227191526` y `shopify-sync` v8, aprobadas por el dueño. La relectura de las dos tiendas actuales corrió sin errores con la versión nueva. Falta la carga de la tienda nueva: espera sus secretos.
 
 **Qué cambia:** la marca de `shopify_pedidos` deja de ser una lista fija; es el nombre de la tienda en Effi en mayúsculas. `shopify-sync` relee a diario toda marca que tenga `SHOPIFY_SHOP_<MARCA>` y pedidos cargados, aunque no tenga webhooks.
 
