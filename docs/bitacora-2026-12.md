@@ -263,3 +263,11 @@
 **Qué cambia:** un gasto fijo puede tener `comparte_con`. La otra cuenta asume cada mes su porcentaje de las guías no anuladas y la cuenta del gasto resta solo el resto, así que la suma no cambia. La tarifa por guía del operador se carga directo en cada cuenta (`app_costos_guia`), sin migración.
 
 **Permisos:** cinco funciones internas de gastos dejaron de ser ejecutables por usuarios del panel. No revisaban quién preguntaba y permitían leer gastos y nómina sin acceso a Utilidad.
+
+## 27 dic — Conectar otra tienda de Shopify sin tocar el código
+
+**Estado: en revisión.** Migración `20261227200000` y Edge Function `shopify-sync` sin aplicar.
+
+**Qué cambia:** la marca de `shopify_pedidos` deja de ser una lista fija; es el nombre de la tienda en Effi en mayúsculas. `shopify-sync` relee a diario toda marca que tenga `SHOPIFY_SHOP_<MARCA>` y pedidos cargados, aunque no tenga webhooks.
+
+**Límite:** una tienda sin webhooks se actualiza una vez al día (4 a. m. de Colombia), no al instante.

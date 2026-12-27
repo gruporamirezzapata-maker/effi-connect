@@ -817,6 +817,9 @@ describe('migraciones de Supabase', () => {
       const cron = await db.query<{ schedule: string }>(`select schedule from cron.job where jobname = 'shopify-releer-diario'`);
       expect(cron.rows[0]!.schedule).toBe('0 9 * * *');
       await db.query(`select public.shopify_upsert_pedidos('TIENDA_SHOP', 'KORA', $1::jsonb)`, [JSON.stringify([{ id: 5201, line_items: [] }])]);
+      // Una tienda nueva no necesita migración; la marca va en mayúsculas porque así cruza con el nombre de la tienda en Effi.
+      await db.query(`select public.shopify_upsert_pedidos('TIENDA_SHOP', 'OTRATIENDA', $1::jsonb)`, [JSON.stringify([{ id: 5202, line_items: [] }])]);
+      await expect(db.query(`select public.shopify_upsert_pedidos('TIENDA_SHOP', 'otra tienda', $1::jsonb)`, [JSON.stringify([{ id: 5203, line_items: [] }])])).rejects.toThrow(/marca_check/);
     });
 
     it('torre: pedido de Shopify sin orden en Effi y variante que cambia de artículo', async () => {
