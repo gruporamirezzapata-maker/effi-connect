@@ -232,4 +232,10 @@
 
 **Falla encontrada:** después de la carga, `kpi_resultados` de diciembre pasó de 8 s (el límite de la web) por estadísticas desactualizadas. Se corrigió con `ANALYZE`; hoy responde en menos de 1 s por mes. Después de cada carga histórica hay que correr `ANALYZE` en las tablas de Effi, `app_convenios` y `effi_mv_guia_wallet`.
 
-**Pendiente:** decidir si entra una cuenta publicitaria marcada `excluir` cuya marca sí vende en este Effi: sin ella, la utilidad de abril a julio sale inflada.
+## 27 dic — Entra una cuenta publicitaria que estaba excluida
+
+**Estado: datos cargados en producción.** Sin migración ni cambio de código. Aprobado por el dueño.
+
+**Qué cambió:** se quitó la marca `excluir` a una cuenta publicitaria cuya marca sí vendió en este Effi, se corrió `meta-gasto` de abril a septiembre y se agregó su regla de marca. La tienda de esa marca está desactivada: sus ventas quedan solo por Effi, sin cuadre contra Shopify.
+
+**Verificación:** cada mes cuadra con el total de Meta, con diferencias de centenas de pesos por gasto sin país, y la utilidad baja exactamente en ese gasto.
