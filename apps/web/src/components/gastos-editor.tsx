@@ -7,7 +7,7 @@ import { dinero, entero } from "@/lib/formato";
 import { Chip, Panel, TablaScroll, Vacio } from "@/components/ui";
 
 type Categoria = { codigo: string; nombre: string; resta: boolean; orden: number };
-type Fijo = { id: number; concepto: string; categoria: string; monto_mensual: number; marca: string | null; desde: string; hasta: string | null };
+type Fijo = { id: number; concepto: string; categoria: string; monto_mensual: number; marca: string | null; desde: string; hasta: string | null; comparte_con: string | null };
 type Regla = { id: number; prioridad: number; patron: string; categoria: string; concepto: string | null; gasto_fijo: number | null };
 type ReglaPauta = { id: number; prioridad: number; cuenta_ads_patron: string | null; campana_patron: string | null; marca: string; canal: string | null };
 type Movimiento = { id: number; fecha: string; categoria: string; concepto: string; monto: number; marca: string | null; origen: string; gasto_fijo: number | null; medio: string | null; tercero: string | null; nota: string | null };
@@ -174,7 +174,7 @@ export function GastosEditor({ cuenta, datos, esDueno }: { cuenta: string; datos
             <tbody>
               {datos.fijos.map((x) => (
                 <tr key={x.id}>
-                  <td>{x.concepto}</td><td>{nombreCat(x.categoria)}</td><td>{x.marca ?? "Compartido"}</td>
+                  <td>{x.concepto}{x.comparte_con ? <span className="text-muted"> · otra cuenta asume su % de guías</span> : null}</td><td>{nombreCat(x.categoria)}</td><td>{x.marca ?? "Compartido"}</td>
                   <td className="num text-right">{$(x.monto_mensual)}</td><td className="num">{x.desde}</td>
                   <td>{esDueno ? <input type="date" defaultValue={x.hasta ?? ""} className={input}
                     onBlur={(e) => { const v = nulo(e.target.value); if (v !== x.hasta) correr(() => supabase.from("app_gastos_fijos").update({ hasta: v }).eq("id", x.id)); }} />

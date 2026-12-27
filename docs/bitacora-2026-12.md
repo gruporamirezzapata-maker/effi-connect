@@ -255,3 +255,11 @@
 **Qué cambia:** Utilidad muestra, para la cuenta marcada con `inventario_de` e `inventario_desde`, cuánto es de los dueños del inventario (costo recuperado) y cuánto de la sociedad (utilidad). Es acumulado por año: arranca en `inventario_desde` y después cada 1 de enero. Si el año da pérdida, la asume el inventario.
 
 **Para quién:** el dueño y los socios con acceso a esa cuenta. **Decisión:** cuánto girar a cada parte.
+
+## 27 dic — Gastos compartidos entre cuentas
+
+**Estado: en revisión.** Migración `20261227193000` sin aplicar.
+
+**Qué cambia:** un gasto fijo puede tener `comparte_con`. La otra cuenta asume cada mes su porcentaje de las guías no anuladas y la cuenta del gasto resta solo el resto, así que la suma no cambia. La tarifa por guía del operador se carga directo en cada cuenta (`app_costos_guia`), sin migración.
+
+**Permisos:** cinco funciones internas de gastos dejaron de ser ejecutables por usuarios del panel. No revisaban quién preguntaba y permitían leer gastos y nómina sin acceso a Utilidad.
