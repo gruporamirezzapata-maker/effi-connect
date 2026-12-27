@@ -239,3 +239,11 @@
 **Qué cambió:** se quitó la marca `excluir` a una cuenta publicitaria cuya marca sí vendió en este Effi, se corrió `meta-gasto` de abril a septiembre y se agregó su regla de marca. La tienda de esa marca está desactivada: sus ventas quedan solo por Effi, sin cuadre contra Shopify.
 
 **Verificación:** cada mes cuadra con el total de Meta, con diferencias de centenas de pesos por gasto sin país, y la utilidad baja exactamente en ese gasto.
+
+## 27 dic — Costo definido por el dueño en Utilidad
+
+**Estado: en revisión.** Migración `20261227183000` sin aplicar.
+
+**Qué cambia:** `kpi_resultados` puede usar un costo por artículo (`app_costos_articulo`) en vez del costo promedio de Effi, que en la segunda cuenta no refleja lo que costó la mercancía. La cuenta sin lista no cambia. Misma firma: la web no se toca.
+
+**Límites:** las remisiones creadas sin orden no traen artículos y siguen con el costo de Effi. Las demás pantallas que muestran costo también usan el de Effi.
