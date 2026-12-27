@@ -503,6 +503,31 @@ describe('migraciones de Supabase', () => {
         delete from public.effi_guias where cuenta = 'T_MOD' and id = 7;`);
     });
 
+    it('gasto fijo compartido: cada cuenta asume su porcentaje de guías del mes y la suma no cambia', async () => {
+      await db.exec(`
+        insert into public.effi_accounts (slug, nombre, tipo, pais, divisa, empresa_id) values ('T_COMP', 'Tienda compartida', 'tienda', 'GT', 'GTQ', 4);
+        insert into public.effi_guias (cuenta, empresa, sucursal, id, guia, fecha_trans, est_guia_efficommerce) values
+          ('T_MOD', 3, 1, 901, 'C1', '2026-05-10 18:00Z', 1), ('T_MOD', 3, 1, 902, 'C2', '2026-05-11 18:00Z', 1), ('T_MOD', 3, 1, 903, 'C3', '2026-05-12 18:00Z', 1),
+          ('T_COMP', 4, 1, 904, 'C4', '2026-05-20 18:00Z', 1);
+        insert into public.app_gastos_fijos (cuenta, concepto, categoria, monto_mensual, desde, hasta, comparte_con)
+          values ('T_MOD', 'Nómina', 'personal', 3100, '2026-05-01', '2026-06-30', 'T_COMP');
+      `);
+      const monto = async (cuenta: string, desde: string, hasta: string) => Number((await db.query<{ m: string }>(
+        `select coalesce(sum(monto), 0) as m from public.app_gastos_fijos_causados('${cuenta}', '${desde}', '${hasta}')`)).rows[0]!.m);
+      expect(await monto('T_MOD', '2026-05-01', '2026-05-31')).toBeCloseTo(2325);
+      expect(await monto('T_COMP', '2026-05-01', '2026-05-31')).toBeCloseTo(775);
+      // Un rango parcial usa el porcentaje del mes completo.
+      expect(await monto('T_COMP', '2026-05-01', '2026-05-01')).toBeCloseTo(25);
+      // Junio no tiene guías: queda entero en la cuenta del gasto.
+      expect(await monto('T_MOD', '2026-06-01', '2026-06-30')).toBeCloseTo(3100);
+      expect(await monto('T_COMP', '2026-06-01', '2026-06-30')).toBe(0);
+      const p = await db.query<{ ok: boolean }>("select has_function_privilege('authenticated', 'public.app_gastos_fijos_causados(text, date, date)', 'execute') as ok");
+      expect(p.rows[0]!.ok).toBe(false);
+      await db.exec(`
+        delete from public.app_gastos_fijos where cuenta = 'T_MOD'; delete from public.effi_guias where id between 901 and 904;
+        delete from public.auto_config where cuenta = 'T_COMP'; delete from public.effi_accounts where slug = 'T_COMP';`);
+    });
+
     it('app_cuentas_visibles_en es la unión de los módulos y no la puede ejecutar anon', async () => {
       const r = await como(conResumen, () => db.query<{ v: string[] }>("select public.app_cuentas_visibles_en(array['resumen', 'novedades']) as v"));
       expect(r.rows[0].v).toEqual(['T_MOD']);

@@ -53,7 +53,7 @@ export default async function UtilidadPage({ searchParams }: PageProps<"/utilida
   if (cuentas.length === 1 && cuenta) {
     const [categorias, fijos, reglas, reglasPauta, movimientos] = await Promise.all([
       supabase.from("app_gastos_categorias").select("codigo, nombre, resta, orden").order("orden"),
-      supabase.from("app_gastos_fijos").select("id, concepto, categoria, monto_mensual, marca, desde, hasta").eq("cuenta", cuenta).order("desde"),
+      supabase.from("app_gastos_fijos").select("id, concepto, categoria, monto_mensual, marca, desde, hasta, comparte_con").eq("cuenta", cuenta).order("desde"),
       supabase.from("app_gastos_reglas").select("id, prioridad, patron, categoria, concepto, gasto_fijo").eq("cuenta", cuenta).order("prioridad"),
       supabase.from("app_publicidad_reglas").select("id, prioridad, cuenta_ads_patron, campana_patron, marca, canal").eq("cuenta", cuenta).order("prioridad"),
       supabase.from("app_gastos").select("id, fecha, categoria, concepto, monto, marca, origen, gasto_fijo, medio, tercero, nota")
