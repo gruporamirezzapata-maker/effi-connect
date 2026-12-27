@@ -1,17 +1,20 @@
 // Carga y relectura de pedidos de Shopify por la Admin API → shopify_pedidos (misma RPC que el webhook, sin PII).
 //
 // POST /functions/v1/shopify-sync?dias=3                        (cabecera x-sync-token) relectura diaria:
-//      pedidos ACTUALIZADOS en los últimos N días, para cada cuenta y marca que ya recibió webhooks.
+//      pedidos ACTUALIZADOS en los últimos N días, para cada marca con SHOPIFY_SHOP_<MARCA> y al menos un pedido cargado.
 // POST /functions/v1/shopify-sync?cuenta=<SLUG>&marca=ZENIT&desde=2026-09-01&hasta=2026-09-30   carga histórica:
 //      pedidos CREADOS en el rango (por meses, para no pasar el límite de tiempo de la función).
 //
 // Token: client credentials (app del Dev Dashboard en la misma organización que la tienda), dura 24 h.
+// Marca nueva: secretos + carga histórica; no hace falta tocar el código ni registrar webhooks.
 // Secretos: SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET (o *_<MARCA> si cada tienda tiene su app), SHOPIFY_SHOP_<MARCA>.
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const API = '2026-10';
-const MARCAS = ['ZENIT', 'NOARA', 'KORA'];
+const MARCA_RE = /^[A-Z0-9]{2,24}$/;
+const marcasConTienda = () => Object.entries(Deno.env.toObject())
+  .filter(([k, v]) => k.startsWith('SHOPIFY_SHOP_') && v).map(([k]) => k.slice('SHOPIFY_SHOP_'.length)).filter((m) => MARCA_RE.test(m));
 const CUENTA_RE = /^[A-Z0-9_]{3,32}$/;
 // Solo los campos que guarda shopify_upsert_pedido (la dirección llega, pero solo se guardan ciudad y departamento).
 const CAMPOS = ['id', 'name', 'created_at', 'updated_at', 'cancelled_at', 'cancel_reason', 'financial_status', 'fulfillment_status',
@@ -93,7 +96,7 @@ Deno.serve(async (req) => {
   let trabajos: { cuenta: string; marca: string; campo: 'created_at_min' | 'updated_at_min'; desde: string; hasta?: string }[];
   if (desde) {
     const fecha = /^\d{4}-\d{2}-\d{2}$/;
-    if (!CUENTA_RE.test(cuenta) || !MARCAS.includes(marca) || !fecha.test(desde) || (hasta && !fecha.test(hasta))) {
+    if (!CUENTA_RE.test(cuenta) || !MARCA_RE.test(marca) || !fecha.test(desde) || (hasta && !fecha.test(hasta))) {
       return json(400, { ok: false, mensaje: 'Carga: ?cuenta=&marca=&desde=AAAA-MM-DD[&hasta=AAAA-MM-DD]' });
     }
     trabajos = [{ cuenta, marca, campo: 'created_at_min', desde: `${desde}T00:00:00-05:00`, hasta: hasta ? `${hasta}T23:59:59-05:00` : undefined }];
@@ -101,8 +104,8 @@ Deno.serve(async (req) => {
     const dias = Math.min(Math.max(Number(p.get('dias') || 3), 1), 30);
     const desdeR = new Date(Date.now() - dias * 86_400_000).toISOString();
     trabajos = [];
-    for (const m of MARCAS) {
-      const [x] = await sb(`shopify_webhook_eventos?marca=eq.${m}&select=cuenta&order=recibido_en.desc&limit=1`);
+    for (const m of marcasConTienda()) {
+      const [x] = await sb(`shopify_pedidos?marca=eq.${m}&select=cuenta&order=creado_en.desc&limit=1`);
       if (x) trabajos.push({ cuenta: x.cuenta, marca: m, campo: 'updated_at_min', desde: desdeR });
     }
   }
