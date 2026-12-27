@@ -242,8 +242,16 @@
 
 ## 27 dic — Costo definido por el dueño en Utilidad
 
-**Estado: en revisión.** Migración `20261227183000` sin aplicar.
+**Estado: aplicado y en producción.** Migración `20261227182944` aprobada por el dueño; costos cargados en la base.
 
 **Qué cambia:** `kpi_resultados` puede usar un costo por artículo (`app_costos_articulo`) en vez del costo promedio de Effi, que en la segunda cuenta no refleja lo que costó la mercancía. La cuenta sin lista no cambia. Misma firma: la web no se toca.
 
 **Límites:** las remisiones creadas sin orden no traen artículos y siguen con el costo de Effi. Las demás pantallas que muestran costo también usan el de Effi.
+
+## 27 dic — Reparto de una cuenta con inventario ajeno
+
+**Estado: en revisión.** Migración `20261227190000` sin aplicar.
+
+**Qué cambia:** Utilidad muestra, para la cuenta marcada con `inventario_de` e `inventario_desde`, cuánto es de los dueños del inventario (costo recuperado) y cuánto de la sociedad (utilidad). Es acumulado por año: arranca en `inventario_desde` y después cada 1 de enero. Si el año da pérdida, la asume el inventario.
+
+**Para quién:** el dueño y los socios con acceso a esa cuenta. **Decisión:** cuánto girar a cada parte.
