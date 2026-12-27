@@ -250,7 +250,7 @@
 
 ## 27 dic — Reparto de una cuenta con inventario ajeno
 
-**Estado: en revisión.** Migración `20261227190000` sin aplicar.
+**Estado: aplicado y en producción** (PR #25). Migración `20261227183147` aprobada por el dueño.
 
 **Qué cambia:** Utilidad muestra, para la cuenta marcada con `inventario_de` e `inventario_desde`, cuánto es de los dueños del inventario (costo recuperado) y cuánto de la sociedad (utilidad). Es acumulado por año: arranca en `inventario_desde` y después cada 1 de enero. Si el año da pérdida, la asume el inventario.
 
