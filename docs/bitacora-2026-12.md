@@ -258,7 +258,7 @@
 
 ## 27 dic — Gastos compartidos entre cuentas
 
-**Estado: en revisión.** Migración `20261227193000` sin aplicar.
+**Estado: aplicado y en producción** (PR #26). Migración `20261227183654` aprobada por el dueño. Verificado: en cada mes la parte de las dos cuentas suma el gasto completo y un usuario del panel ya no puede llamar las funciones internas.
 
 **Qué cambia:** un gasto fijo puede tener `comparte_con`. La otra cuenta asume cada mes su porcentaje de las guías no anuladas y la cuenta del gasto resta solo el resto, así que la suma no cambia. La tarifa por guía del operador se carga directo en cada cuenta (`app_costos_guia`), sin migración.
 
